@@ -105,6 +105,8 @@ interface StudioStoreState {
   getMasterAudioStream: () => MediaStream | null;
   installSoundHubPack: (packId: string) => Promise<boolean>;
   loadSoundFont: (fileName: string, buffer: ArrayBuffer) => Promise<{ bankName: string; isValidSf2: boolean }>;
+  restoreAutosaveDraft: () => Promise<void>;
+  dismissAutosaveDraft: () => Promise<void>;
   unlockAudio: () => Promise<void>;
   setVirtualMidiEnabled: (enabled: boolean) => void;
   setVirtualOctave: (octave: number) => void;
@@ -296,6 +298,8 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     return ok;
   },
   loadSoundFont: (fileName, buffer) => getStudioRuntime().loadSoundFont(fileName, buffer),
+  restoreAutosaveDraft: () => getStudioRuntime().restoreAutosaveDraft(),
+  dismissAutosaveDraft: () => getStudioRuntime().dismissAutosaveDraft(),
 
   unlockAudio: async () => {
     await getStudioRuntime().unlockAudio();

@@ -125,11 +125,11 @@
 - [x] Plný RIFF/`sfbk` `.sf2` binární parser (`phdr`, `shdr`, lazy `sdta/smpl` -> `AudioBuffer` / `Tone.Sampler`) + unit test `soundFontParser.test.ts`
 - [x] Průvodce kalibrací zvuku a latence (`LatencyCalibrationModal`, kompenzace ms v profilu, detekce > 60 ms Bluetooth)
 
-## Milník M9 — Desktopové jádro Tauri v2 (nativní FS, ikony, ErrorBoundary, Autosave)
-- [ ] `TauriStorageAdapter` s detekcí `isTauriEnv()` a nativními file dialogy
-- [ ] Vylepšená konfigurace `src-tauri/` (okno 1440×900, min 1200×760, `studio.borkk.banger`, capabilities, `Cargo.toml`)
-- [ ] Vektorová ikona `public/bbs-icon.svg` + binární ikony `src-tauri/icons/*.png` a `icon.ico`
-- [ ] `ModuleErrorBoundary` kolem všech 6 sekcí + tichý Autosave s obnovou
+## Milník M9 — Desktopové jádro Tauri v2 (nativní FS, ikony, ErrorBoundary, Autosave) (DOKONČENO)
+- [x] `TauriStorageAdapter` s detekcí `isTauriEnv()`, bezpečným IPC bridge a nativními file dialogy (`saveBinaryFile`, `openFileDialog`)
+- [x] Vylepšená konfigurace `src-tauri/` (okno 1440×900, min 1200×760, tmavé pozadí, `studio.borkk.banger`, capabilities, `Cargo.toml`, Rust FS commandy)
+- [x] Vektorová ikona `public/bbs-icon.svg` + validní binární ikony `src-tauri/icons/32x32.png`, `128x128.png`, `icon.png`, `icon.ico`
+- [x] `ModuleErrorBoundary` kolem všech 6 sekcí + tichý 30s Autosave s lištou obnovy
 
 ## Milník M10 — Fáze 5: Nativní Windows VST3/CLAP Bridge (Rust) & WAM2 Plugin Engine
 - [ ] `src-tauri/src/vst_bridge/` (`scanner.rs` s PE x64/x86 validací a `moduleinfo.json`, `host.rs` s Tauri IPC příkazy)

@@ -92,6 +92,7 @@ export interface StudioRuntimeSnapshot {
   studio: StudioEngineState;
   savedStudioProjects: StudioProject[];
   installedPackIds: string[];
+  autosaveAvailable: boolean;
 }
 
 /**
@@ -129,6 +130,9 @@ export class StudioRuntime {
   private micChromaticActive = false;
   private savedStudioProjects: StudioProject[] = createDemoStudioProjects();
   private installedPackIds: string[] = [];
+  private autosaveDraft: { project: StudioProject; frankenPatch: FrankenPatch; savedAt: number } | null = null;
+  private autosaveDirty = false;
+  private autosaveTimer: ReturnType<typeof setInterval> | null = null;
   private sessionTimer: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<(snapshot: StudioRuntimeSnapshot) => void>();
   private cleanupFns: Array<() => void> = [];
@@ -182,12 +186,28 @@ export class StudioRuntime {
     await this.loadGamificationData();
     await this.loadStudioProjects();
     await this.loadInstalledSoundPacks();
+    await this.loadAutosaveDraft();
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
 
     this.cleanupFns.push(
       this.micSampler.subscribe(() => this.emitSnapshot()),
-      this.studioEngine.subscribe(() => this.emitSnapshot())
+      this.studioEngine.subscribe(() => {
+        this.autosaveDirty = true;
+        this.emitSnapshot();
+      })
     );
+
+    // Silent 30s Autosave for active Studio project and Frankensound patch
+    this.autosaveTimer = setInterval(() => {
+      if (this.autosaveDirty) {
+        this.autosaveDirty = false;
+        void this.storage.set('autosave', 'draft-v1', {
+          project: this.studioEngine.getState().project,
+          frankenPatch: this.activeFrankenPatch,
+          savedAt: Date.now(),
+        });
+      }
+    }, 30000);
 
     // Track active studio minutes every 60 seconds
     this.sessionTimer = setInterval(() => {
@@ -276,6 +296,7 @@ export class StudioRuntime {
       studio: this.studioEngine.getState(),
       savedStudioProjects: structuredClone(this.savedStudioProjects),
       installedPackIds: [...this.installedPackIds],
+      autosaveAvailable: this.autosaveDraft !== null,
     };
   }
 
@@ -389,6 +410,7 @@ export class StudioRuntime {
       this.frankenHistory.push(this.activeFrankenPatch);
     }
     this.activeFrankenPatch = setFrankenKnobValue(this.activeFrankenPatch, path, value01);
+    this.autosaveDirty = true;
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
     this.emitSnapshot();
   }
@@ -805,6 +827,33 @@ export class StudioRuntime {
     return true;
   }
 
+  async restoreAutosaveDraft(): Promise<void> {
+    if (!this.autosaveDraft) return;
+    this.studioEngine.loadProject(this.autosaveDraft.project);
+    this.activeFrankenPatch = structuredClone(this.autosaveDraft.frankenPatch);
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    this.autosaveDraft = null;
+    await this.storage.remove('autosave', 'draft-v1');
+    this.emitSnapshot();
+  }
+
+  async dismissAutosaveDraft(): Promise<void> {
+    this.autosaveDraft = null;
+    await this.storage.remove('autosave', 'draft-v1');
+    this.emitSnapshot();
+  }
+
+  private async loadAutosaveDraft(): Promise<void> {
+    const draft = await this.storage.get<{
+      project: StudioProject;
+      frankenPatch: FrankenPatch;
+      savedAt: number;
+    }>('autosave', 'draft-v1');
+    if (draft && draft.project && draft.frankenPatch) {
+      this.autosaveDraft = draft;
+    }
+  }
+
   private async loadInstalledSoundPacks(): Promise<void> {
     const stored = await this.storage.get<string[]>('soundhub-packs', 'installed-v1');
     if (!Array.isArray(stored)) return;
@@ -935,6 +984,10 @@ export class StudioRuntime {
     if (this.sessionTimer) {
       clearInterval(this.sessionTimer);
       this.sessionTimer = null;
+    }
+    if (this.autosaveTimer) {
+      clearInterval(this.autosaveTimer);
+      this.autosaveTimer = null;
     }
     for (const fn of this.cleanupFns) fn();
     this.cleanupFns = [];

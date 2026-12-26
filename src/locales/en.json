@@ -631,6 +631,13 @@
       "lofiKit": "Warm dusty lo-fi drum kit"
     }
   },
+  "recovery": {
+    "moduleCrashed": "An unexpected error occurred inside {{module}}",
+    "reloadModule": "Reload Module",
+    "resetAudio": "Reset Audio Engine",
+    "autosaveBanner": "Found an autosaved Studio & Frankensound session draft.",
+    "restoreDraft": "Restore Draft"
+  },
   "profile": {
     "title": "Profile & Motivation",
     "activeProfile": "Active Profile",

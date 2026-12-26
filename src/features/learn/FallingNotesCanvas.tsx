@@ -488,17 +488,20 @@ export function FallingNotesCanvas({
     return () => window.cancelAnimationFrame(rafId);
   }, [playAuxNote]);
 
-  // Allow clicking directly on the Canvas bottom piano keys for mouse/touch play
-  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  // Allow clicking directly on the Canvas bottom piano keys (black keys hit-tested first!)
+  const pointerNoteRef = useRef<number | null>(null);
+
+  const resolveCanvasKeyAt = (clientX: number, clientY: number): number | null => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-    const hitLineY = canvas.height - 82;
-    if (y < hitLineY) return;
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+    const keyHeight = 82;
+    const hitLineY = canvas.height - keyHeight;
+    if (y < hitLineY) return null;
 
     const range = getCalibRange(keyboardSize);
     const whiteList: number[] = [];
@@ -506,11 +509,40 @@ export function FallingNotesCanvas({
       if (!isBlackKey(m)) whiteList.push(m);
     }
     const whiteW = canvas.width / Math.max(1, whiteList.length);
+
+    // 1. Check black keys first (top 62% of keyboard height)
+    if (y <= hitLineY + keyHeight * 0.62) {
+      const bw = whiteW * 0.62;
+      for (let m = range.min; m <= range.max; m += 1) {
+        if (!isBlackKey(m)) continue;
+        const prevWhiteIdx = whiteList.indexOf(m - 1);
+        const bx = (Math.max(0, prevWhiteIdx) + 1) * whiteW - bw / 2;
+        if (x >= bx && x <= bx + bw) {
+          return m;
+        }
+      }
+    }
+
+    // 2. Fallback to white keys
     const idx = Math.min(whiteList.length - 1, Math.max(0, Math.floor(x / whiteW)));
-    const note = whiteList[idx];
-    if (note !== undefined) {
+    return whiteList[idx] ?? null;
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const note = resolveCanvasKeyAt(e.clientX, e.clientY);
+    if (note !== null) {
+      if (pointerNoteRef.current !== null && pointerNoteRef.current !== note) {
+        noteOff(pointerNoteRef.current);
+      }
+      pointerNoteRef.current = note;
       void noteOn(note, 108);
-      window.setTimeout(() => noteOff(note), 240);
+    }
+  };
+
+  const handleCanvasPointerUp = () => {
+    if (pointerNoteRef.current !== null) {
+      noteOff(pointerNoteRef.current);
+      pointerNoteRef.current = null;
     }
   };
 
@@ -520,6 +552,9 @@ export function FallingNotesCanvas({
       width={1200}
       height={390}
       onPointerDown={handleCanvasPointerDown}
+      onPointerUp={handleCanvasPointerUp}
+      onPointerLeave={handleCanvasPointerUp}
+      onPointerCancel={handleCanvasPointerUp}
       className="w-full cursor-pointer rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
     />
   );

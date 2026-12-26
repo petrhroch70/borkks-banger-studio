@@ -163,9 +163,11 @@ export class TauriFsStorageAdapter implements StorageAdapter {
   }
 }
 
+import { isTauriEnv, TauriStorageAdapter } from './TauriStorageAdapter';
+
 export function createStorageAdapter(): StorageAdapter {
-  if (TauriFsStorageAdapter.isTauriEnvironment()) {
-    return new TauriFsStorageAdapter();
+  if (isTauriEnv()) {
+    return new TauriStorageAdapter();
   }
   if (typeof indexedDB !== 'undefined') {
     return new IndexedDbStorageAdapter();

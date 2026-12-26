@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "BORKK'S BANGER STUDIO",
-  "version": "0.1.0",
-  "identifier": "studio.borkk.bangerstudio",
+  "version": "1.0.0",
+  "identifier": "studio.borkk.banger",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -15,10 +15,11 @@
         "title": "BORKK'S BANGER STUDIO",
         "width": 1440,
         "height": 900,
-        "minWidth": 1024,
-        "minHeight": 700,
+        "minWidth": 1200,
+        "minHeight": 760,
         "resizable": true,
-        "decorations": true
+        "decorations": true,
+        "backgroundColor": "#09090b"
       }
     ],
     "security": {
@@ -27,6 +28,12 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis"]
+    "targets": ["msi", "nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
   }
 }

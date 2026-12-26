@@ -631,6 +631,13 @@
       "lofiKit": "Zaprášená lo-fi bicí sada"
     }
   },
+  "recovery": {
+    "moduleCrashed": "V modulu {{module}} došlo k neočekávané chybě",
+    "reloadModule": "Obnovit modul",
+    "resetAudio": "Resetovat audio engine",
+    "autosaveBanner": "Nalezena automaticky uložená rozpracovaná relace (Studio & Frankensound).",
+    "restoreDraft": "Obnovit rozpracovanou práci"
+  },
   "profile": {
     "title": "Profil a motivace",
     "activeProfile": "Aktivní profil",
