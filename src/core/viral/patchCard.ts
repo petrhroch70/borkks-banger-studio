@@ -47,6 +47,7 @@ export function encodePatchToUrlParam(patch: FrankenPatch): string {
 
 /** Safely decode a `?patch=...` Base64 string back into a validated FrankenPatch. */
 export function decodePatchFromUrlParam(encoded: string): FrankenPatch | null {
+  if (!encoded || encoded.length > 8192) return null;
   try {
     const raw = JSON.parse(fromUrlSafeBase64(encoded)) as Record<string, unknown>;
     if (!raw || raw.v !== 1 || typeof raw.c !== 'string') return null;

@@ -109,6 +109,49 @@
 - [x] Sekce KNIHOVNA / SOUND HUB: offline katalog balíčků, Drag & Drop `.sf2`/`.wav`/`.mp3`/`.ogg`, záložka Pluginy (WAM2 + VST3/CLAP PRO info)
 - [x] Finální QA audit (100 % shoda klíčů `cs.json`/`en.json`, žádné placeholdery, aktualizace `README.md` a `TASKS.md`)
 
-## Fáze 5 (budoucí desktop PRO rozšíření)
-- [ ] Nativní Windows VST3 / CLAP host v `src-tauri/src/vst_bridge/`
-- [ ] GitHub Actions CI/CD pro Cloudflare Pages a Windows `.exe` / `.msi` build
+## Fáze 5 & Release v1.0.0-rc1 (Milníky M7–M14)
+
+> **Poznámka k prostředí:** Na tomto vývojovém stroji není lokálně nainstalován `rustc` / `cargo`. Kontrola Rust kódu (`cargo check`) proběhne automaticky v GitHub Actions (`build-windows.yml` na `windows-latest`).
+
+## Milník M7 — Audit stavu M0–M6, detekce prostředí & Test Suite (DOKONČENO)
+- [x] Audit repozitáře a detekce prostředí (`rustc`/`cargo` zkontrolováno)
+- [x] Instalace `vitest` a skripty `npm test` / `npm run test:watch`
+- [x] Unit testy `src/core/__tests__/`: `launchpadSysEx`, `patchCard`, `frankensoundMutator`, `gamification`, `featureGate`, `localesParity`
+
+## Milník M8 — Kompletní 60+ zvuková banka, reálný `.sf2` parser & kalibrace latence
+- [ ] 60+ hudebně vyladěných presetů napříč kategoriemi (Piana 10+, Kytary/Basy 10+, Pixel/Synthy 14+, Orchestr 6+, další do 60+)
+- [ ] 7 kompletních bicích sad po 16 padech
+- [ ] 20+ procedurálních One-Shot FX & Samplů (hratelných v PLAY i STUDIO)
+- [ ] Plný RIFF/`sfbk` `.sf2` binární parser (`phdr`, `shdr`, lazy `sdta/smpl` -> `AudioBuffer` / `Tone.Sampler`) + unit test
+- [ ] Průvodce kalibrací zvuku a latence (Tap Calibration, kompenzace ms pro LEARN, detekce > 60 ms Bluetooth)
+
+## Milník M9 — Desktopové jádro Tauri v2 (nativní FS, ikony, ErrorBoundary, Autosave)
+- [ ] `TauriStorageAdapter` s detekcí `isTauriEnv()` a nativními file dialogy
+- [ ] Vylepšená konfigurace `src-tauri/` (okno 1440×900, min 1200×760, `studio.borkk.banger`, capabilities, `Cargo.toml`)
+- [ ] Vektorová ikona `public/bbs-icon.svg` + binární ikony `src-tauri/icons/*.png` a `icon.ico`
+- [ ] `ModuleErrorBoundary` kolem všech 6 sekcí + tichý Autosave s obnovou
+
+## Milník M10 — Fáze 5: Nativní Windows VST3/CLAP Bridge (Rust) & WAM2 Plugin Engine
+- [ ] `src-tauri/src/vst_bridge/` (`scanner.rs` s PE x64/x86 validací a `moduleinfo.json`, `host.rs` s Tauri IPC příkazy)
+- [ ] `WebPluginHost.ts` — 5 reálně hrajících vkládatelných WAM2 efektů + Tauri VST3/CLAP backend
+- [ ] Plugin Slot UI v `SOUND HUB` i v mixeru `STUDIO` + unit testy
+
+## Milník M11 — BBS PRO vrstva: 16 stop, Stems Export (.ZIP), PRO Banger Reels & Licence
+- [ ] Přepínání 8 (Free) / 16 (PRO) stop ve Studiu + Launchpad Banka A/B
+- [ ] Pure-TS ZIP Store + CRC32 (`zipWriter.ts`) a `StemsExporter.ts` (každá stopa do `.wav` + `00_MasterMix.wav` v `.zip`) + unit test
+- [ ] PRO Banger Reels: 3 vizuální témata (Cyber Neon, Crimson Metal, Pixel Arcade), 720p/1080p, živé noty
+- [ ] Offline licenční klíče `BBS-PRO-XXXX-XXXX-XXXX`, simulátor Free/PRO + `.bbspack` import/export + unit test
+
+## Milník M12 — Moderní „WOW“ Studio GUI, Code-Splitting & Vizuální QA
+- [ ] Jednotný BBS Cyber-Studio Design System (3D klaviatura, LED prstencové Rotary Knoby v2, živý Stereo VU + Limiter LED metr v hlavičce, upgrade 5 šasi Frankensoundu, level metry ve Studiu)
+- [ ] `React.lazy` + `Suspense` a `manualChunks` ve `vite.config.ts` pro rychlý start PWA
+- [ ] Živá vizuální kontrola aplikace v prohlížeči (`1440×900` / `1920×1080`)
+
+## Milník M13 — PWA offline podpora, virální metadata & GitHub Actions CI/CD
+- [ ] `public/manifest.webmanifest`, `public/sw.js` (pouze prod web, ne Tauri), PWA install prompt, OpenGraph/Twitter metadata v `index.html`
+- [ ] `.github/workflows/ci.yml`, `.github/workflows/build-windows.yml` (Tauri `.exe`/`.msi`), `public/_headers` pro Cloudflare Pages
+
+## Milník M14 — Finální Release Audit (`v1.0.0-rc1`), dokumentace & Hardware Checklist
+- [ ] Audit i18n a odstranění debug `console.log`, sjednocení verzí (`1.0.0` v Tauri / `1.0.0-rc1` v `package.json`)
+- [ ] Finální `README.md`, `CHANGELOG.md`, `HARDWARE_TEST_CHECKLIST.md` a `TASKS.md`
+- [ ] Finální ověření `tsc` + `vitest` + `vite build` + release commit
