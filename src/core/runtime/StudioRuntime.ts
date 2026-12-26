@@ -1,5 +1,15 @@
 import type { LearnSong } from '../../assets/songs/types';
 import { AudioEngine } from '../audio/AudioEngine';
+import { MicSampler, type MicSamplerState } from '../audio/MicSampler';
+import {
+  createDemoStudioProjects,
+  createEmptyProject,
+  StudioEngine,
+  type StudioEngineState,
+  type StudioProject,
+  type StudioQuantizeMode,
+  type StudioTrack,
+} from '../audio/StudioEngine';
 import type {
   AudioPresetDefinition,
   FxModuleId,
@@ -7,6 +17,7 @@ import type {
   JamLoopDefinition,
   SoundFontMetadata,
 } from '../audio/types';
+import { exportStudioProjectToWav } from '../audio/wavExporter';
 import type { LearnSessionResult, SongBestRecord } from '../learn/learnEvaluator';
 import {
   CHASSIS_FADER_TARGETS,
@@ -73,6 +84,10 @@ export interface StudioRuntimeSnapshot {
   importedSongs: LearnSong[];
   songRecords: Record<string, SongBestRecord>;
   gamification: GamificationState;
+  micSampler: MicSamplerState;
+  micChromaticActive: boolean;
+  studio: StudioEngineState;
+  savedStudioProjects: StudioProject[];
 }
 
 /**
@@ -90,6 +105,8 @@ export class StudioRuntime {
   readonly storage: StorageAdapter;
   readonly featureGate: FeatureGate;
   readonly pluginHost: PluginHostAdapter;
+  readonly micSampler: MicSampler;
+  readonly studioEngine: StudioEngine;
 
   private initialized = false;
   private activeNotes = new Set<number>();
@@ -105,6 +122,8 @@ export class StudioRuntime {
   private importedSongs: LearnSong[] = [];
   private songRecords: Record<string, SongBestRecord> = {};
   private gamification: GamificationState = createInitialGamificationState();
+  private micChromaticActive = false;
+  private savedStudioProjects: StudioProject[] = createDemoStudioProjects();
   private sessionTimer: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<(snapshot: StudioRuntimeSnapshot) => void>();
   private cleanupFns: Array<() => void> = [];
@@ -117,6 +136,8 @@ export class StudioRuntime {
     this.storage = createStorageAdapter();
     this.featureGate = new FeatureGate();
     this.pluginHost = new StubPluginHostAdapter();
+    this.micSampler = new MicSampler();
+    this.studioEngine = new StudioEngine(this.savedStudioProjects[0]);
   }
 
   async init(welcomeBannerText?: string): Promise<void> {
@@ -154,7 +175,13 @@ export class StudioRuntime {
     await this.loadUserFrankenPatches();
     await this.loadLearnData();
     await this.loadGamificationData();
+    await this.loadStudioProjects();
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
+
+    this.cleanupFns.push(
+      this.micSampler.subscribe(() => this.emitSnapshot()),
+      this.studioEngine.subscribe(() => this.emitSnapshot())
+    );
 
     // Track active studio minutes every 60 seconds
     this.sessionTimer = setInterval(() => {
@@ -237,6 +264,10 @@ export class StudioRuntime {
       importedSongs: this.importedSongs,
       songRecords: { ...this.songRecords },
       gamification: structuredClone(this.gamification),
+      micSampler: this.micSampler.getState(),
+      micChromaticActive: this.micChromaticActive,
+      studio: this.studioEngine.getState(),
+      savedStudioProjects: structuredClone(this.savedStudioProjects),
     };
   }
 
@@ -246,6 +277,11 @@ export class StudioRuntime {
 
   async unlockAudio(): Promise<boolean> {
     const ok = await this.audio.unlock();
+    if (ok) {
+      const masterBus = this.audio.getMasterInputNode();
+      this.micSampler.connectToDestination(masterBus);
+      this.studioEngine.attachAudioAndMidi(masterBus, this.midiRouter, this.micSampler);
+    }
     if (ok && !this.jamStepBound) {
       this.jamStepBound = true;
       this.cleanupFns.push(
@@ -545,10 +581,189 @@ export class StudioRuntime {
   }
 
   selectPreset(presetId: string): void {
+    this.micChromaticActive = false;
     this.audio.selectPreset(presetId);
     this.activeNotes.clear();
     this.activeNoteVelocities.clear();
     this.emitSnapshot();
+  }
+
+  // --- Mic Sampler & Studio 8-Track Clip Launcher ---
+
+  async startMicRecording(): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    await this.micSampler.startRecording();
+  }
+
+  stopMicRecording(): void {
+    this.micSampler.stopRecording();
+  }
+
+  async loadMicSampleFile(name: string, buffer: ArrayBuffer): Promise<boolean> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    return this.micSampler.loadFromArrayBuffer(name, buffer);
+  }
+
+  setMicTrim(start: number, end: number): void {
+    this.micSampler.setTrim(start, end);
+  }
+
+  normalizeMicSample(): void {
+    this.micSampler.normalize();
+  }
+
+  reverseMicSample(): void {
+    this.micSampler.toggleReverse();
+  }
+
+  setMicPitch(semitones: number): void {
+    this.micSampler.setPitchSemitones(semitones);
+  }
+
+  setMicFx(drive: number, reverb: number): void {
+    this.micSampler.setFx(drive, reverb);
+  }
+
+  async previewMicSample(): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.micSampler.previewOneShot();
+  }
+
+  enableMicChromaticMode(enabled: boolean): void {
+    this.micChromaticActive = enabled;
+    this.emitSnapshot();
+  }
+
+  sendMicSampleToFrankenStitch(): boolean {
+    const buf = this.micSampler.getProcessedBuffer();
+    if (!buf) return false;
+    this.audio.setFrankenCustomSample(buf);
+    this.updateFrankenPatch((p) => {
+      p.chassis = 'stitch';
+      p.params.stitch.layerASource = 'mic-sample';
+      return p;
+    });
+    this.audio.setPlayVoiceMode('franken');
+    return true;
+  }
+
+  async toggleStudioPlay(): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    if (this.studioEngine.getState().isPlaying) {
+      this.studioEngine.stop();
+    } else {
+      this.studioEngine.start();
+    }
+  }
+
+  async triggerStudioRecordCountIn(): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.studioEngine.startRecordWithCountIn();
+  }
+
+  stopStudio(): void {
+    this.studioEngine.stop();
+  }
+
+  setStudioBpm(bpm: number): void {
+    this.studioEngine.setBpm(bpm);
+  }
+
+  setStudioLoopBars(bars: 1 | 2 | 4 | 8): void {
+    this.studioEngine.setLoopBars(bars);
+  }
+
+  setStudioMetronome(enabled: boolean): void {
+    this.studioEngine.setMetronome(enabled);
+  }
+
+  setStudioQuantize(mode: StudioQuantizeMode): void {
+    this.studioEngine.setQuantize(mode);
+  }
+
+  setStudioProjectName(name: string): void {
+    this.studioEngine.setProjectName(name);
+  }
+
+  selectStudioClipSlot(trackIdx: number, clipIdx: number): void {
+    this.studioEngine.selectClipSlot(trackIdx, clipIdx);
+  }
+
+  async toggleStudioClipLaunch(trackIdx: number, clipIdx: number): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.studioEngine.toggleClipLaunch(trackIdx, clipIdx);
+  }
+
+  async launchStudioScene(sceneIdx: number): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.studioEngine.launchScene(sceneIdx);
+  }
+
+  updateStudioTrack(trackIdx: number, patch: Partial<StudioTrack>): void {
+    this.studioEngine.updateTrack(trackIdx, patch);
+  }
+
+  async toggleStudioPianoRollNote(
+    trackIdx: number,
+    clipIdx: number,
+    midi: number,
+    step: number,
+    dur = 2
+  ): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.studioEngine.togglePianoRollNote(trackIdx, clipIdx, midi, step, dur);
+  }
+
+  clearStudioClip(trackIdx: number, clipIdx: number): void {
+    this.studioEngine.clearClip(trackIdx, clipIdx);
+  }
+
+  loadStudioProject(projectId: string): void {
+    const found = this.savedStudioProjects.find((p) => p.id === projectId);
+    if (found) {
+      this.studioEngine.loadProject(found);
+    }
+  }
+
+  createNewStudioProject(name: string): void {
+    const proj = createEmptyProject(name.trim() || 'New Banger Session', 128);
+    this.studioEngine.loadProject(proj);
+  }
+
+  async saveCurrentStudioProject(): Promise<void> {
+    const current = this.studioEngine.getState().project;
+    current.updatedAt = Date.now();
+    const others = this.savedStudioProjects.filter((p) => p.id !== current.id);
+    this.savedStudioProjects = [structuredClone(current), ...others];
+    await this.storage.set('studio-projects', 'projects-v1', this.savedStudioProjects);
+    await this.awardXp(90, 'production', 'play');
+    this.emitSnapshot();
+  }
+
+  async deleteStudioProject(projectId: string): Promise<void> {
+    this.savedStudioProjects = this.savedStudioProjects.filter((p) => p.id !== projectId);
+    if (this.savedStudioProjects.length === 0) {
+      this.savedStudioProjects = createDemoStudioProjects();
+    }
+    await this.storage.set('studio-projects', 'projects-v1', this.savedStudioProjects);
+    this.emitSnapshot();
+  }
+
+  async exportStudioWav(repeats = 2): Promise<Blob> {
+    const project = this.studioEngine.getState().project;
+    return exportStudioProjectToWav(project, repeats);
+  }
+
+  getMasterAudioStream(): MediaStream | null {
+    return this.audio.getMasterAudioStream();
+  }
+
+  private async loadStudioProjects(): Promise<void> {
+    const stored = await this.storage.get<StudioProject[]>('studio-projects', 'projects-v1');
+    if (Array.isArray(stored) && stored.length > 0) {
+      this.savedStudioProjects = stored;
+      this.studioEngine.loadProject(stored[0]!);
+    }
   }
 
   setMasterVolume(volume01: number): void {
@@ -670,6 +885,8 @@ export class StudioRuntime {
     }
     for (const fn of this.cleanupFns) fn();
     this.cleanupFns = [];
+    this.studioEngine.dispose();
+    this.micSampler.dispose();
     await this.midiRouter.dispose();
     this.audio.dispose();
     this.initialized = false;
@@ -681,15 +898,24 @@ export class StudioRuntime {
         this.activeNotes.add(event.note);
         this.activeNoteVelocities.set(event.note, event.velocity);
         if (this.audio.isUnlocked()) {
-          this.audio.noteOn(event.note, event.velocity);
+          if (this.micChromaticActive && this.micSampler.getState().hasSample) {
+            this.micSampler.playChromaticNote(event.note, event.velocity);
+          } else {
+            this.audio.noteOn(event.note, event.velocity);
+          }
         }
+        this.studioEngine.recordIncomingMidiNote(event.deviceId, event.note, event.velocity);
         this.emitSnapshot();
         break;
       }
       case 'noteOff': {
         this.activeNotes.delete(event.note);
         this.activeNoteVelocities.delete(event.note);
-        this.audio.noteOff(event.note);
+        if (this.micChromaticActive && this.micSampler.getState().hasSample) {
+          this.micSampler.releaseChromaticNote(event.note);
+        } else {
+          this.audio.noteOff(event.note);
+        }
         this.emitSnapshot();
         break;
       }

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { LearnSong } from '../assets/songs/types';
+import type { StudioQuantizeMode, StudioTrack } from '../core/audio/StudioEngine';
 import type {
   AudioPresetDefinition,
   FxModuleId,
@@ -67,6 +68,37 @@ interface StudioStoreState {
   completeAcademyMission: (missionId: string) => Promise<boolean>;
   claimWeeklyBossChallenge: () => Promise<boolean>;
   awardXp: (amount: number, branch: SkillBranchId, dailyCategory?: 'learn' | 'frankensound' | 'play') => Promise<void>;
+  startMicRecording: () => Promise<void>;
+  stopMicRecording: () => void;
+  loadMicSampleFile: (name: string, buffer: ArrayBuffer) => Promise<boolean>;
+  setMicTrim: (start: number, end: number) => void;
+  normalizeMicSample: () => void;
+  reverseMicSample: () => void;
+  setMicPitch: (semitones: number) => void;
+  setMicFx: (drive: number, reverb: number) => void;
+  previewMicSample: () => Promise<void>;
+  enableMicChromaticMode: (enabled: boolean) => void;
+  sendMicSampleToFrankenStitch: () => boolean;
+  toggleStudioPlay: () => Promise<void>;
+  triggerStudioRecordCountIn: () => Promise<void>;
+  stopStudio: () => void;
+  setStudioBpm: (bpm: number) => void;
+  setStudioLoopBars: (bars: 1 | 2 | 4 | 8) => void;
+  setStudioMetronome: (enabled: boolean) => void;
+  setStudioQuantize: (mode: StudioQuantizeMode) => void;
+  setStudioProjectName: (name: string) => void;
+  selectStudioClipSlot: (trackIdx: number, clipIdx: number) => void;
+  toggleStudioClipLaunch: (trackIdx: number, clipIdx: number) => Promise<void>;
+  launchStudioScene: (sceneIdx: number) => Promise<void>;
+  updateStudioTrack: (trackIdx: number, patch: Partial<StudioTrack>) => void;
+  toggleStudioPianoRollNote: (trackIdx: number, clipIdx: number, midi: number, step: number, dur?: number) => Promise<void>;
+  clearStudioClip: (trackIdx: number, clipIdx: number) => void;
+  loadStudioProject: (projectId: string) => void;
+  createNewStudioProject: (name: string) => void;
+  saveCurrentStudioProject: () => Promise<void>;
+  deleteStudioProject: (projectId: string) => Promise<void>;
+  exportStudioWav: (repeats?: number) => Promise<Blob>;
+  getMasterAudioStream: () => MediaStream | null;
   unlockAudio: () => Promise<void>;
   setVirtualMidiEnabled: (enabled: boolean) => void;
   setVirtualOctave: (octave: number) => void;
@@ -216,6 +248,39 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   awardXp: async (amount, branch, dailyCategory) => {
     await getStudioRuntime().awardXp(amount, branch, dailyCategory);
   },
+
+  startMicRecording: () => getStudioRuntime().startMicRecording(),
+  stopMicRecording: () => getStudioRuntime().stopMicRecording(),
+  loadMicSampleFile: (name, buf) => getStudioRuntime().loadMicSampleFile(name, buf),
+  setMicTrim: (start, end) => getStudioRuntime().setMicTrim(start, end),
+  normalizeMicSample: () => getStudioRuntime().normalizeMicSample(),
+  reverseMicSample: () => getStudioRuntime().reverseMicSample(),
+  setMicPitch: (semitones) => getStudioRuntime().setMicPitch(semitones),
+  setMicFx: (drive, reverb) => getStudioRuntime().setMicFx(drive, reverb),
+  previewMicSample: () => getStudioRuntime().previewMicSample(),
+  enableMicChromaticMode: (enabled) => getStudioRuntime().enableMicChromaticMode(enabled),
+  sendMicSampleToFrankenStitch: () => getStudioRuntime().sendMicSampleToFrankenStitch(),
+  toggleStudioPlay: () => getStudioRuntime().toggleStudioPlay(),
+  triggerStudioRecordCountIn: () => getStudioRuntime().triggerStudioRecordCountIn(),
+  stopStudio: () => getStudioRuntime().stopStudio(),
+  setStudioBpm: (bpm) => getStudioRuntime().setStudioBpm(bpm),
+  setStudioLoopBars: (bars) => getStudioRuntime().setStudioLoopBars(bars),
+  setStudioMetronome: (enabled) => getStudioRuntime().setStudioMetronome(enabled),
+  setStudioQuantize: (mode) => getStudioRuntime().setStudioQuantize(mode),
+  setStudioProjectName: (name) => getStudioRuntime().setStudioProjectName(name),
+  selectStudioClipSlot: (tIdx, cIdx) => getStudioRuntime().selectStudioClipSlot(tIdx, cIdx),
+  toggleStudioClipLaunch: (tIdx, cIdx) => getStudioRuntime().toggleStudioClipLaunch(tIdx, cIdx),
+  launchStudioScene: (sIdx) => getStudioRuntime().launchStudioScene(sIdx),
+  updateStudioTrack: (tIdx, patch) => getStudioRuntime().updateStudioTrack(tIdx, patch),
+  toggleStudioPianoRollNote: (tIdx, cIdx, midi, step, dur) =>
+    getStudioRuntime().toggleStudioPianoRollNote(tIdx, cIdx, midi, step, dur),
+  clearStudioClip: (tIdx, cIdx) => getStudioRuntime().clearStudioClip(tIdx, cIdx),
+  loadStudioProject: (id) => getStudioRuntime().loadStudioProject(id),
+  createNewStudioProject: (name) => getStudioRuntime().createNewStudioProject(name),
+  saveCurrentStudioProject: () => getStudioRuntime().saveCurrentStudioProject(),
+  deleteStudioProject: (id) => getStudioRuntime().deleteStudioProject(id),
+  exportStudioWav: (repeats) => getStudioRuntime().exportStudioWav(repeats),
+  getMasterAudioStream: () => getStudioRuntime().getMasterAudioStream(),
 
   unlockAudio: async () => {
     await getStudioRuntime().unlockAudio();

@@ -7,6 +7,7 @@ import { LearnView } from './features/learn/LearnView';
 import { SectionPlaceholder } from './features/placeholders/SectionPlaceholder';
 import { PlayView } from './features/play/PlayView';
 import { ProfileView } from './features/profile/ProfileView';
+import { StudioView } from './features/studio/StudioView';
 import { ACCENT_THEMES, useProfileStore } from './store/useProfileStore';
 import { useStudioStore } from './store/useStudioStore';
 
@@ -42,8 +43,8 @@ export function App() {
         {activeSection === 'play' && <PlayView />}
         {activeSection === 'frankensound' && <FrankensoundView />}
         {activeSection === 'learn' && <LearnView />}
+        {activeSection === 'studio' && <StudioView />}
         {activeSection === 'profile' && <ProfileView />}
-        {activeSection === 'studio' && <SectionPlaceholder sectionKey="studio" />}
         {activeSection === 'soundhub' && <SectionPlaceholder sectionKey="soundhub" />}
       </main>
     </div>

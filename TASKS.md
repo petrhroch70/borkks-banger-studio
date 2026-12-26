@@ -98,11 +98,11 @@
 - [x] Plnohodnotná obrazovka PROFIL (přepínání/tvorba profilů, CSS proměnné akcentu, statistiky, Skill Tree)
 - [x] Hardwarové oslavy na Launchpad Mini [MK3] (`03h` RGB vlna + `07h` běžící text)
 
-## Milník M5 — Režim STUDIO: 8stopý Clip Launcher, Mini Piano Roll a Mic Sampler
-- [ ] Mikrofonní Sampler (`src/core/audio/MicSampler.ts`): záznam + import audio souboru, Canvas ořez, Normalizace, Revers, Pitch/FX + 3 akce (chromatický nástroj, Pad, STITCH)
-- [ ] 8stopý Clip Launcher (`src/core/audio/StudioEngine.ts`): 8 stop × 4 scény, Multi-MIDI, 1:1 RGB zrcadlení na Launchpad Mini [MK3], Metronom, Count-in, kvantizace
-- [ ] Mini Piano Roll editor pro MIDI klipy
-- [ ] Ukládání/načítání projektů + 2 demo projekty + export PCM 16-bit `.wav`
+## Milník M5 — Režim STUDIO: 8stopý Clip Launcher, Mini Piano Roll a Mic Sampler (DOKONČENO)
+- [x] Mikrofonní Sampler (`src/core/audio/MicSampler.ts`): záznam + import audio souboru, Canvas ořez, Normalizace, Revers, Pitch/FX + 3 akce (chromatický nástroj, Pad, STITCH)
+- [x] 8stopý Clip Launcher (`src/core/audio/StudioEngine.ts`): 8 stop × 4 scény, Multi-MIDI, 1:1 RGB zrcadlení na Launchpad Mini [MK3], Metronom, Count-in, kvantizace
+- [x] Mini Piano Roll editor pro MIDI klipy
+- [x] Ukládání/načítání projektů + 2 demo projekty + export PCM 16-bit `.wav`
 
 ## Milník M6 — Virální Banger Reels (9:16), Sound Hub a finální QA audit
 - [ ] Banger Reels (`src/core/viral/bangerReels.ts`): 9:16 vertikální video + živý audio mix přes `MediaRecorder` + `FeatureGate` vodoznak
