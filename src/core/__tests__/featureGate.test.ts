@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { FeatureGate } from '../licensing/FeatureGate';
+import {
+  FeatureGate,
+  generateOfflineProKey,
+  validateOfflineProKey,
+} from '../licensing/FeatureGate';
 
 describe('FeatureGate licensing model', () => {
+  it('validates offline BBS-PRO-XXXX-XXXX-XXXX checksum keys', () => {
+    const validKey = generateOfflineProKey('BORK', '2026');
+    expect(validKey).toMatch(/^BBS-PRO-BORK-2026-[0-9A-F]{4}$/);
+    expect(validateOfflineProKey(validKey)).toBe(true);
+    expect(validateOfflineProKey('BBS-PRO-BORK-2026-0000')).toBe(false);
+    expect(validateOfflineProKey('INVALID-KEY')).toBe(false);
+
+    const gate = new FeatureGate({ tier: 'free', devUnlockAll: false });
+    expect(gate.activateOfflineKey(validKey)).toBe(true);
+    expect(gate.isAllowed('pro.stems_export')).toBe(true);
+    expect(gate.getSnapshot().licenseKeyMasked).toContain('BBS-PRO-****-****-');
+  });
+
   it('allows core features in FREE mode while gating PRO & DLC features', () => {
     const gate = new FeatureGate({ tier: 'free', devUnlockAll: false });
     expect(gate.isAllowed('core.play')).toBe(true);

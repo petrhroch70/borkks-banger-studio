@@ -532,6 +532,10 @@
     "deleteProject": "Delete project",
     "exportWav": "Export .WAV",
     "exportingWav": "Rendering WAV...",
+    "exportStems": "Stems (.ZIP)",
+    "exportingStems": "Exporting Stems...",
+    "bankA": "Bank A (1–8)",
+    "bankB": "Bank B (9–16)",
     "editClip": "Edit clip in Piano Roll",
     "allMidiInputs": "All MIDI Inputs",
     "noInsertPlugin": "Insert FX: None",
@@ -580,7 +584,12 @@
     "proNoWatermark": "BBS PRO: Hide video watermark",
     "startRec": "Start 9:16 Recording",
     "stopRec": "Stop Recording",
-    "downloadWebm": "Download Video (.webm)"
+    "downloadWebm": "Download Video (.webm)",
+    "themes": {
+      "cyber-neon": "Cyber Neon",
+      "crimson-metal": "Crimson Metal",
+      "pixel-arcade": "Pixel Arcade"
+    }
   },
   "soundhub": {
     "tabs": {
@@ -592,6 +601,9 @@
     "soundsUnit": "sounds",
     "installPack": "Install Pack",
     "installed": "Installed",
+    "exportBbsPack": "Export .bbspack",
+    "bbsPackImported": "Imported .bbspack ({{patches}} patches, {{songs}} songs).",
+    "bbsPackInvalid": "Invalid .bbspack file format.",
     "dropZoneTitle": "Drop a .SF2 SoundFont or .WAV / .MP3 / .OGG here",
     "dropZoneDesc": "SoundFonts register into your library and audio samples load immediately for 61-key chromatic play.",
     "sf2Loaded": "SoundFont \"{{name}}\" validated and registered.",
@@ -655,6 +667,11 @@
     "licenseStatus": "License & Feature Access",
     "devUnlocked": "Development mode — all features are unlocked",
     "tierLabel": "Tier",
+    "simulateFree": "Simulate FREE",
+    "simulatePro": "BBS PRO (Dev)",
+    "activateKey": "Activate",
+    "keyActivated": "BBS PRO license activated!",
+    "keyInvalid": "Invalid license key (expected BBS-PRO-XXXX-XXXX-XXXX).",
     "storageBackend": "Storage"
   },
   "placeholders": {

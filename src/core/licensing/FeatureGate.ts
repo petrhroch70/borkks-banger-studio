@@ -1,8 +1,8 @@
 /**
  * Licensing & FeatureGate layer (SPEC.md Section 3B — Ethical Freemium Model).
  * - Core learning & creation features are ALWAYS FREE.
- * - PRO ("Banger Pass") unlocks native VST3/CLAP, 4K watermark-free Reels, Cloud Sync, 16+ tracks & Stems.
- * - In development mode (`import.meta.env.DEV`), ALL features are unlocked automatically.
+ * - PRO ("Banger Pass") unlocks native VST3/CLAP, 1080p/4K watermark-free Reels, Cloud Sync, 16 tracks & Stems.
+ * - Supports deterministic offline indie keys `BBS-PRO-XXXX-XXXX-XXXX` + dev Free/PRO simulator.
  */
 
 export type LicenseTier = 'free' | 'pro';
@@ -36,6 +36,7 @@ export interface LicenseSnapshot {
   tier: LicenseTier;
   ownedDlcPacks: string[];
   devUnlockAll: boolean;
+  licenseKeyMasked: string | null;
 }
 
 const FREE_FEATURES = new Set<FeatureKey>([
@@ -58,10 +59,46 @@ const PRO_FEATURES = new Set<FeatureKey>([
   'pro.stems_export',
 ]);
 
+function computeKeyChecksum4(part1: string, part2: string): string {
+  const input = `BBS-INDIE-SALT::${part1}-${part2}`;
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) & 0xffff).toString(16).toUpperCase().padStart(4, '0');
+}
+
+/** Generate a valid deterministic offline indie key `BBS-PRO-XXXX-XXXX-XXXX`. */
+export function generateOfflineProKey(part1: string, part2: string): string {
+  const p1 = part1.toUpperCase().replace(/[^A-Z0-9]/g, '').padEnd(4, 'X').slice(0, 4);
+  const p2 = part2.toUpperCase().replace(/[^A-Z0-9]/g, '').padEnd(4, '9').slice(0, 4);
+  const chk = computeKeyChecksum4(p1, p2);
+  return `BBS-PRO-${p1}-${p2}-${chk}`;
+}
+
+/** Validate offline indie key format `BBS-PRO-XXXX-XXXX-XXXX` with deterministic checksum. */
+export function validateOfflineProKey(rawKey: string): boolean {
+  const clean = rawKey.trim().toUpperCase();
+  const match = /^BBS-PRO-([A-Z0-9]{4})-([A-Z0-9]{4})-([0-9A-F]{4})$/.exec(clean);
+  if (!match) return false;
+  const expected = computeKeyChecksum4(match[1]!, match[2]!);
+  return match[3] === expected;
+}
+
+/** Remote verification stub ready for LemonSqueezy / Stripe endpoint integration. */
+export async function verifyRemoteLicense(
+  licenseKey: string
+): Promise<{ valid: boolean; tier: LicenseTier }> {
+  const ok = validateOfflineProKey(licenseKey);
+  return { valid: ok, tier: ok ? 'pro' : 'free' };
+}
+
 export class FeatureGate {
   private tier: LicenseTier;
   private ownedDlcPacks: Set<string>;
-  private readonly devUnlockAll: boolean;
+  private devUnlockAll: boolean;
+  private licenseKeyMasked: string | null = null;
 
   constructor(options?: { tier?: LicenseTier; ownedDlcPacks?: string[]; devUnlockAll?: boolean }) {
     const isDev = typeof import.meta !== 'undefined' && Boolean(import.meta.env?.DEV);
@@ -75,6 +112,7 @@ export class FeatureGate {
       tier: this.tier,
       ownedDlcPacks: Array.from(this.ownedDlcPacks),
       devUnlockAll: this.devUnlockAll,
+      licenseKeyMasked: this.licenseKeyMasked,
     };
   }
 
@@ -102,5 +140,21 @@ export class FeatureGate {
   setLicense(tier: LicenseTier, ownedDlcPacks: string[] = []): void {
     this.tier = tier;
     this.ownedDlcPacks = new Set(ownedDlcPacks);
+  }
+
+  /** Developer / Borkk Home toggle to test FREE vs PRO experience live. */
+  setDevUnlockOverride(enabled: boolean): void {
+    this.devUnlockAll = enabled;
+    if (!enabled && !this.licenseKeyMasked) {
+      this.tier = 'free';
+    }
+  }
+
+  activateOfflineKey(rawKey: string): boolean {
+    if (!validateOfflineProKey(rawKey)) return false;
+    const clean = rawKey.trim().toUpperCase();
+    this.tier = 'pro';
+    this.licenseKeyMasked = `BBS-PRO-****-****-${clean.slice(-4)}`;
+    return true;
   }
 }

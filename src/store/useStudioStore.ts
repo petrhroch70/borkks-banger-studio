@@ -10,6 +10,7 @@ import type {
 import type { ScaleId } from '../core/audio/musicTheory';
 import type { FrankenChassisId, FrankenKnobPath, FrankenPatch } from '../core/frankensound/types';
 import type { SkillBranchId } from '../core/gamification/gamificationEngine';
+import type { FeatureKey } from '../core/licensing/FeatureGate';
 import type { LearnSessionResult } from '../core/learn/learnEvaluator';
 import type { MidiNormalizedEvent } from '../core/midi/types';
 import { getStudioRuntime, type StudioRuntimeSnapshot } from '../core/runtime/StudioRuntime';
@@ -102,6 +103,14 @@ interface StudioStoreState {
   saveCurrentStudioProject: () => Promise<void>;
   deleteStudioProject: (projectId: string) => Promise<void>;
   exportStudioWav: (repeats?: number) => Promise<Blob>;
+  exportStudioStemsZip: (repeats?: number) => Promise<Blob>;
+  setStudioTrackCount: (count: 8 | 16) => void;
+  setStudioLaunchpadBank: (bank: 'A' | 'B') => void;
+  isFeatureAllowed: (feature: FeatureKey) => boolean;
+  setDevLicenseSimulation: (unlockAll: boolean) => void;
+  activateOfflineProKey: (rawKey: string) => boolean;
+  exportMyBbsPack: (packName: string) => Blob;
+  importBbsPackJson: (text: string) => Promise<{ importedPatches: number; importedSongs: number } | null>;
   getMasterAudioStream: () => MediaStream | null;
   installSoundHubPack: (packId: string) => Promise<boolean>;
   loadSoundFont: (fileName: string, buffer: ArrayBuffer) => Promise<{ bankName: string; isValidSf2: boolean }>;
@@ -298,6 +307,24 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   saveCurrentStudioProject: () => getStudioRuntime().saveCurrentStudioProject(),
   deleteStudioProject: (id) => getStudioRuntime().deleteStudioProject(id),
   exportStudioWav: (repeats) => getStudioRuntime().exportStudioWav(repeats),
+  exportStudioStemsZip: (repeats) => getStudioRuntime().exportStudioStemsZip(repeats),
+  setStudioTrackCount: (count) => getStudioRuntime().setStudioTrackCount(count),
+  setStudioLaunchpadBank: (bank) => getStudioRuntime().setStudioLaunchpadBank(bank),
+  isFeatureAllowed: (feature) => getStudioRuntime().isFeatureAllowed(feature),
+  setDevLicenseSimulation: (unlockAll) => {
+    getStudioRuntime().setDevLicenseSimulation(unlockAll);
+    const lic = getStudioRuntime().featureGate.getSnapshot();
+    set({ devUnlockAll: lic.devUnlockAll, licenseTier: lic.tier });
+  },
+  activateOfflineProKey: (key) => {
+    const ok = getStudioRuntime().activateOfflineProKey(key);
+    const lic = getStudioRuntime().featureGate.getSnapshot();
+    set({ devUnlockAll: lic.devUnlockAll, licenseTier: lic.tier });
+    return ok;
+  },
+  exportMyBbsPack: (name) =>
+    getStudioRuntime().exportMyBbsPack(name, useProfileStore.getState().getActiveProfile().name),
+  importBbsPackJson: (text) => getStudioRuntime().importBbsPackJson(text),
   getMasterAudioStream: () => getStudioRuntime().getMasterAudioStream(),
   installSoundHubPack: async (packId) => {
     const ok = await getStudioRuntime().installSoundHubPack(packId);

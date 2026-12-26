@@ -136,11 +136,11 @@
 - [x] `WebPluginHost.ts` — 5 reálně hrajících vkládatelných WAM2 efektů (přes `AudioEngine` před `Tone.Limiter(-1)`) + Tauri VST3/CLAP backend
 - [x] Plugin Slot UI v `SOUND HUB` i v mixeru `STUDIO` + unit test `pluginHost.test.ts`
 
-## Milník M11 — BBS PRO vrstva: 16 stop, Stems Export (.ZIP), PRO Banger Reels & Licence
-- [ ] Přepínání 8 (Free) / 16 (PRO) stop ve Studiu + Launchpad Banka A/B
-- [ ] Pure-TS ZIP Store + CRC32 (`zipWriter.ts`) a `StemsExporter.ts` (každá stopa do `.wav` + `00_MasterMix.wav` v `.zip`) + unit test
-- [ ] PRO Banger Reels: 3 vizuální témata (Cyber Neon, Crimson Metal, Pixel Arcade), 720p/1080p, živé noty
-- [ ] Offline licenční klíče `BBS-PRO-XXXX-XXXX-XXXX`, simulátor Free/PRO + `.bbspack` import/export + unit test
+## Milník M11 — BBS PRO vrstva: 16 stop, Stems Export (.ZIP), PRO Banger Reels & Licence (DOKONČENO)
+- [x] Přepínání 8 (Free) / 16 (PRO) stop ve Studiu + Launchpad Banka A/B
+- [x] Pure-TS ZIP Store + CRC32 (`zipWriter.ts`) a `StemsExporter.ts` (každá stopa do `.wav` + `00_MasterMix.wav` v `.zip`) + unit test `zipWriter.test.ts`
+- [x] PRO Banger Reels: 3 vizuální témata (Cyber Neon, Crimson Metal, Pixel Arcade), 720p/1080p, živé noty
+- [x] Offline licenční klíče `BBS-PRO-XXXX-XXXX-XXXX`, simulátor Free/PRO + `.bbspack` import/export + unit test v `featureGate.test.ts`
 
 ## Milník M12 — Moderní „WOW“ Studio GUI, Code-Splitting & Vizuální QA
 - [ ] Jednotný BBS Cyber-Studio Design System (3D klaviatura, LED prstencové Rotary Knoby v2, živý Stereo VU + Limiter LED metr v hlavičce, upgrade 5 šasi Frankensoundu, level metry ve Studiu)

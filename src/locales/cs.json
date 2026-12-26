@@ -532,6 +532,10 @@
     "deleteProject": "Smazat projekt",
     "exportWav": "Export .WAV",
     "exportingWav": "Renderuji WAV...",
+    "exportStems": "Stems (.ZIP)",
+    "exportingStems": "Balím Stems...",
+    "bankA": "Banka A (1–8)",
+    "bankB": "Banka B (9–16)",
     "editClip": "Upravit klip v Piano Roll",
     "allMidiInputs": "Všechny MIDI vstupy",
     "noInsertPlugin": "Insert FX: Žádný",
@@ -580,7 +584,12 @@
     "proNoWatermark": "BBS PRO: Skrýt vodoznak ve videu",
     "startRec": "Spustit záznam 9:16",
     "stopRec": "Zastavit záznam",
-    "downloadWebm": "Stáhnout video (.webm)"
+    "downloadWebm": "Stáhnout video (.webm)",
+    "themes": {
+      "cyber-neon": "Cyber Neon",
+      "crimson-metal": "Crimson Metal",
+      "pixel-arcade": "Pixel Arcade"
+    }
   },
   "soundhub": {
     "tabs": {
@@ -592,6 +601,9 @@
     "soundsUnit": "zvuků",
     "installPack": "Nainstalovat balíček",
     "installed": "Nainstalováno",
+    "exportBbsPack": "Exportovat .bbspack",
+    "bbsPackImported": "Balíček .bbspack importován ({{patches}} patchů, {{songs}} skladeb).",
+    "bbsPackInvalid": "Neplatný formát souboru .bbspack.",
     "dropZoneTitle": "Přetáhni sem .SF2 SoundFont nebo .WAV / .MP3 / .OGG",
     "dropZoneDesc": "SoundFonty se zaregistrují do knihovny a audio samply se okamžitě načtou pro hru na 61 kláves.",
     "sf2Loaded": "SoundFont „{{name}}“ byl ověřen a zaregistrován.",
@@ -655,6 +667,11 @@
     "licenseStatus": "Licence a přístup k funkcím",
     "devUnlocked": "Vývojový režim — všechny funkce jsou odemčené",
     "tierLabel": "Úroveň",
+    "simulateFree": "Simulovat FREE",
+    "simulatePro": "BBS PRO (Dev)",
+    "activateKey": "Aktivovat",
+    "keyActivated": "Licence BBS PRO aktivována!",
+    "keyInvalid": "Neplatný licenční klíč (formát BBS-PRO-XXXX-XXXX-XXXX).",
     "storageBackend": "Úložiště"
   },
   "placeholders": {

@@ -48,6 +48,8 @@ const SKILL_BRANCHES: readonly SkillBranchId[] = [
 export function ProfileView() {
   const { t } = useTranslation();
   const [newName, setNewName] = useState('');
+  const [licenseKeyInput, setLicenseKeyInput] = useState('');
+  const [licenseMsg, setLicenseMsg] = useState<string | null>(null);
 
   const profiles = useProfileStore((s) => s.profiles);
   const activeProfileId = useProfileStore((s) => s.activeProfileId);
@@ -57,10 +59,11 @@ export function ProfileView() {
   const toggleFavoriteGenre = useProfileStore((s) => s.toggleFavoriteGenre);
 
   const storageBackend = useStudioStore((s) => s.storageBackend);
-  const licenseTier = useStudioStore((s) => s.licenseTier);
-  const devUnlockAll = useStudioStore((s) => s.devUnlockAll);
+  const license = useStudioStore((s) => s.snapshot.license);
   const gam = useStudioStore((s) => s.snapshot.gamification);
   const claimWeeklyBossChallenge = useStudioStore((s) => s.claimWeeklyBossChallenge);
+  const setDevLicenseSimulation = useStudioStore((s) => s.setDevLicenseSimulation);
+  const activateOfflineProKey = useStudioStore((s) => s.activateOfflineProKey);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0]!;
   const theme = ACCENT_THEMES[activeProfile.accent];
@@ -371,17 +374,75 @@ export function ProfileView() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-xs">
-            <div className="flex items-center gap-2 font-bold text-emerald-300">
-              <ShieldCheck className="h-4 w-4" />
-              <span>{t('profile.licenseStatus')}</span>
+          <div className="space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-emerald-300">
+                <ShieldCheck className="h-4 w-4" />
+                <span>{t('profile.licenseStatus')}</span>
+              </div>
+              <span className="rounded bg-zinc-900 px-2 py-0.5 font-mono text-[10px] font-black uppercase text-amber-300">
+                {license.devUnlockAll ? 'DEV PRO' : license.tier.toUpperCase()}
+              </span>
             </div>
-            <p className="mt-1 text-zinc-400">
-              {devUnlockAll
+
+            <p className="text-zinc-400">
+              {license.devUnlockAll
                 ? t('profile.devUnlocked')
-                : `${t('profile.tierLabel')}: ${licenseTier.toUpperCase()}`}
+                : license.licenseKeyMasked
+                  ? `${t('profile.tierLabel')}: PRO (${license.licenseKeyMasked})`
+                  : `${t('profile.tierLabel')}: ${license.tier.toUpperCase()}`}
             </p>
-            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-500">
+
+            {/* Dev / Borkk Home Free vs PRO Simulator */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDevLicenseSimulation(false)}
+                className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${
+                  !license.devUnlockAll
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                    : 'border-zinc-800 bg-zinc-900 text-zinc-400'
+                }`}
+              >
+                {t('profile.simulateFree')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDevLicenseSimulation(true)}
+                className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${
+                  license.devUnlockAll
+                    ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                    : 'border-zinc-800 bg-zinc-900 text-zinc-400'
+                }`}
+              >
+                {t('profile.simulatePro')}
+              </button>
+            </div>
+
+            {/* Offline Indie License Key Input */}
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={licenseKeyInput}
+                onChange={(e) => setLicenseKeyInput(e.target.value)}
+                placeholder="BBS-PRO-XXXX-XXXX-XXXX"
+                className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 font-mono text-[11px] text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = activateOfflineProKey(licenseKeyInput);
+                  setLicenseMsg(ok ? t('profile.keyActivated') : t('profile.keyInvalid'));
+                  if (ok) setLicenseKeyInput('');
+                }}
+                className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-black text-zinc-950 hover:bg-amber-300"
+              >
+                {t('profile.activateKey')}
+              </button>
+            </div>
+            {licenseMsg && <div className="text-[11px] text-cyan-300">{licenseMsg}</div>}
+
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
               <HardDrive className="h-3.5 w-3.5" />
               <span>
                 {t('profile.storageBackend')}:{' '}

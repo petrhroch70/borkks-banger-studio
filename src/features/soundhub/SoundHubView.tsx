@@ -14,7 +14,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SOUND_HUB_CATALOG } from '../../core/storage/soundHubCatalog';
-import { isTauriEnv } from '../../core/storage/TauriStorageAdapter';
+import { isTauriEnv, saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore } from '../../store/useStudioStore';
 
@@ -41,6 +41,8 @@ export function SoundHubView() {
   const unloadHostPlugin = useStudioStore((s) => s.unloadHostPlugin);
   const setHostPluginParam = useStudioStore((s) => s.setHostPluginParam);
   const setHostPluginBypass = useStudioStore((s) => s.setHostPluginBypass);
+  const exportMyBbsPack = useStudioStore((s) => s.exportMyBbsPack);
+  const importBbsPackJson = useStudioStore((s) => s.importBbsPackJson);
 
   const activeProfile = useProfileStore(
     (s) => s.profiles.find((p) => p.id === s.activeProfileId) ?? s.profiles[0]!
@@ -49,6 +51,17 @@ export function SoundHubView() {
 
   const handleDropOrSelectFile = async (file: File) => {
     setImportStatus(null);
+    if (file.name.toLowerCase().endsWith('.bbspack')) {
+      const text = await file.text();
+      const res = await importBbsPackJson(text);
+      setImportStatus(
+        res
+          ? t('soundhub.bbsPackImported', { patches: res.importedPatches, songs: res.importedSongs })
+          : t('soundhub.bbsPackInvalid')
+      );
+      return;
+    }
+
     const buffer = await file.arrayBuffer();
     if (file.name.toLowerCase().endsWith('.sf2')) {
       const meta = await loadSoundFont(file.name, buffer);
@@ -112,9 +125,22 @@ export function SoundHubView() {
           </button>
         </div>
 
-        <span className="text-xs text-zinc-400">
-          {t('soundhub.installedCount', { count: snap.installedPackIds.length })}
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const blob = exportMyBbsPack(`${activeProfile.name}-pack`);
+              void saveBinaryFile(`${activeProfile.name.toLowerCase()}-sounds.bbspack`, blob);
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/15 px-2.5 py-1 text-[11px] font-bold text-fuchsia-200 hover:bg-fuchsia-500/25"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{t('soundhub.exportBbsPack')}</span>
+          </button>
+          <span className="text-xs text-zinc-400">
+            {t('soundhub.installedCount', { count: snap.installedPackIds.length })}
+          </span>
+        </div>
       </div>
 
       {/* TAB 1: CC0/MIT Expansion Packs Catalog */}
@@ -195,7 +221,7 @@ export function SoundHubView() {
             <div className="text-xs text-zinc-400">{t('soundhub.dropZoneDesc')}</div>
             <input
               type="file"
-              accept=".sf2,.wav,.mp3,.ogg,audio/*"
+              accept=".sf2,.bbspack,.wav,.mp3,.ogg,audio/*"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];

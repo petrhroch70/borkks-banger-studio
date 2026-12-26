@@ -55,6 +55,7 @@ export interface StudioEngineState {
   currentStep: number;
   selectedTrackIndex: number;
   selectedClipIndex: number;
+  launchpadBank: 'A' | 'B';
 }
 
 const TRACK_DEFAULTS: ReadonlyArray<{
@@ -193,6 +194,7 @@ export class StudioEngine {
   private currentStep = 0;
   private selectedTrackIndex = 0;
   private selectedClipIndex = 0;
+  private launchpadBank: 'A' | 'B' = 'A';
 
   private stepTimer: ReturnType<typeof setInterval> | null = null;
   private countInTimer: ReturnType<typeof setInterval> | null = null;
@@ -275,7 +277,43 @@ export class StudioEngine {
       currentStep: this.currentStep,
       selectedTrackIndex: this.selectedTrackIndex,
       selectedClipIndex: this.selectedClipIndex,
+      launchpadBank: this.launchpadBank,
     };
+  }
+
+  /** Expand or collapse between 8 tracks (Free) and 16 tracks (BBS PRO). */
+  setTrackCount(count: 8 | 16): void {
+    if (count === 16 && this.project.tracks.length < 16) {
+      for (let i = this.project.tracks.length; i < 16; i += 1) {
+        const template = TRACK_DEFAULTS[i % TRACK_DEFAULTS.length]!;
+        this.project.tracks.push({
+          id: `track-${i}`,
+          index: i,
+          nameKey: template.nameKey,
+          instrumentId: template.instrumentId,
+          volume: 0.78,
+          muted: false,
+          solo: false,
+          colorHex: template.colorHex,
+          launchpadColor: template.launchpadColor,
+          midiDeviceId: 'all',
+          activeClipIndex: null,
+          clips: createEmptyClips(i, this.project.loopBars),
+        });
+      }
+    } else if (count === 8 && this.project.tracks.length > 8) {
+      this.project.tracks = this.project.tracks.slice(0, 8);
+      this.launchpadBank = 'A';
+      this.selectedTrackIndex = Math.min(7, this.selectedTrackIndex);
+    }
+    this.syncLaunchpadGrid();
+    this.emit();
+  }
+
+  setLaunchpadBank(bank: 'A' | 'B'): void {
+    this.launchpadBank = bank === 'B' && this.project.tracks.length >= 16 ? 'B' : 'A';
+    this.syncLaunchpadGrid();
+    this.emit();
   }
 
   subscribe(listener: (state: StudioEngineState) => void): () => void {
@@ -321,7 +359,7 @@ export class StudioEngine {
   }
 
   selectClipSlot(trackIndex: number, clipIndex: number): void {
-    this.selectedTrackIndex = Math.max(0, Math.min(7, trackIndex));
+    this.selectedTrackIndex = Math.max(0, Math.min(this.project.tracks.length - 1, trackIndex));
     this.selectedClipIndex = Math.max(0, Math.min(3, clipIndex));
     this.emit();
   }
@@ -479,15 +517,17 @@ export class StudioEngine {
     this.emit();
   }
 
-  /** Mirror 8 tracks x 4 scenes 1:1 onto Novation Launchpad Mini [MK3] LEDs. */
+  /** Mirror active bank (Bank A = tracks 1-8, Bank B = tracks 9-16) 1:1 onto Launchpad Mini [MK3] LEDs. */
   syncLaunchpadGrid(): void {
     if (!this.midiRouter) return;
-    for (let trackIdx = 0; trackIdx < 8; trackIdx += 1) {
+    const bankOffset = this.launchpadBank === 'B' && this.project.tracks.length >= 16 ? 8 : 0;
+    for (let col = 0; col < 8; col += 1) {
+      const trackIdx = bankOffset + col;
       const track = this.project.tracks[trackIdx];
       if (!track) continue;
       for (let sceneIdx = 0; sceneIdx < 4; sceneIdx += 1) {
         const row = 7 - sceneIdx; // top 4 rows of 8x8 Launchpad
-        const note = padGridToLaunchpadNote(row, trackIdx);
+        const note = padGridToLaunchpadNote(row, col);
         const clip = track.clips[sceneIdx];
         const isActive = track.activeClipIndex === sceneIdx;
         const isRecSlot =
@@ -585,7 +625,7 @@ export class StudioEngine {
       return;
     }
 
-    const voice = this.synthVoices[trackIndex];
+    const voice = this.synthVoices[trackIndex % Math.max(1, this.synthVoices.length)];
     if (voice) {
       const freq = Tone.Frequency(midi, 'midi').toFrequency();
       voice.triggerAttackRelease(freq, durSec, now, vel);

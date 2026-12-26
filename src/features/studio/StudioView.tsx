@@ -1,4 +1,5 @@
 import {
+  Archive,
   Circle,
   Download,
   FolderPlus,
@@ -13,6 +14,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StudioQuantizeMode } from '../../core/audio/StudioEngine';
+import { saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore } from '../../store/useStudioStore';
 import { MicSamplerPanel } from './MicSamplerPanel';
@@ -22,6 +24,7 @@ export function StudioView() {
   const { t } = useTranslation();
   const [bottomPanel, setBottomPanel] = useState<'pianoroll' | 'sampler'>('pianoroll');
   const [exportingWav, setExportingWav] = useState(false);
+  const [exportingStems, setExportingStems] = useState(false);
 
   const presets = useStudioStore((s) => s.presets);
   const snap = useStudioStore((s) => s.snapshot);
@@ -45,6 +48,10 @@ export function StudioView() {
   const saveCurrentStudioProject = useStudioStore((s) => s.saveCurrentStudioProject);
   const deleteStudioProject = useStudioStore((s) => s.deleteStudioProject);
   const exportStudioWav = useStudioStore((s) => s.exportStudioWav);
+  const exportStudioStemsZip = useStudioStore((s) => s.exportStudioStemsZip);
+  const setStudioTrackCount = useStudioStore((s) => s.setStudioTrackCount);
+  const setStudioLaunchpadBank = useStudioStore((s) => s.setStudioLaunchpadBank);
+  const isFeatureAllowed = useStudioStore((s) => s.isFeatureAllowed);
 
   const activeProfile = useProfileStore(
     (s) => s.profiles.find((p) => p.id === s.activeProfileId) ?? s.profiles[0]!
@@ -52,19 +59,30 @@ export function StudioView() {
   const theme = ACCENT_THEMES[activeProfile.accent];
   const midiInputs = snap.devices.filter((d) => d.direction === 'input');
 
+  const can16Tracks = isFeatureAllowed('pro.studio_unlimited_tracks');
+  const canStems = isFeatureAllowed('pro.stems_export');
+  const is16TrackMode = studio.project.tracks.length >= 16;
+
   const handleExportWav = async () => {
     setExportingWav(true);
     try {
       const blob = await exportStudioWav(2);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
       const slug = studio.project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'banger';
-      a.download = `${slug}.wav`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      await saveBinaryFile(`${slug}.wav`, blob);
     } finally {
       setExportingWav(false);
+    }
+  };
+
+  const handleExportStems = async () => {
+    if (!canStems) return;
+    setExportingStems(true);
+    try {
+      const blob = await exportStudioStemsZip(2);
+      const slug = studio.project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'banger';
+      await saveBinaryFile(`${slug}-stems.zip`, blob);
+    } finally {
+      setExportingStems(false);
     }
   };
 
@@ -209,12 +227,58 @@ export function StudioView() {
 
           <button
             type="button"
+            disabled={!can16Tracks && !is16TrackMode}
+            onClick={() => setStudioTrackCount(is16TrackMode ? 8 : 16)}
+            className={`rounded-xl border px-2.5 py-1.5 text-xs font-black transition disabled:opacity-40 ${
+              is16TrackMode
+                ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                : 'border-zinc-700 bg-zinc-950 text-zinc-300'
+            }`}
+          >
+            {is16TrackMode ? '16 PRO' : '8 / 16 PRO'}
+          </button>
+
+          {is16TrackMode && (
+            <div className="flex overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950 text-[10px] font-black">
+              <button
+                type="button"
+                onClick={() => setStudioLaunchpadBank('A')}
+                className={`px-2 py-1.5 ${
+                  studio.launchpadBank === 'A' ? theme.buttonClass : 'text-zinc-400'
+                }`}
+              >
+                {t('studio.bankA')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioLaunchpadBank('B')}
+                className={`px-2 py-1.5 ${
+                  studio.launchpadBank === 'B' ? theme.buttonClass : 'text-zinc-400'
+                }`}
+              >
+                {t('studio.bankB')}
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
             disabled={exportingWav}
             onClick={() => void handleExportWav()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-black text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{exportingWav ? t('studio.exportingWav') : t('studio.exportWav')}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={exportingStems || !canStems}
+            onClick={() => void handleExportStems()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
+          >
+            <Archive className="h-3.5 w-3.5" />
+            <span>{exportingStems ? t('studio.exportingStems') : t('studio.exportStems')}</span>
           </button>
         </div>
       </div>
@@ -223,8 +287,11 @@ export function StudioView() {
       <section className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
         <div className="min-w-[1040px]">
           <div className="grid grid-cols-9 gap-2">
-            {/* 8 Track Columns */}
-            {studio.project.tracks.map((track) => (
+            {/* Active Bank 8 Track Columns (1-8 or 9-16) */}
+            {(is16TrackMode && studio.launchpadBank === 'B'
+              ? studio.project.tracks.slice(8, 16)
+              : studio.project.tracks.slice(0, 8)
+            ).map((track) => (
               <div
                 key={track.id}
                 className="flex flex-col gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-2"

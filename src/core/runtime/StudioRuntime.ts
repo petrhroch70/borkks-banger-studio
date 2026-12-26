@@ -18,6 +18,7 @@ import type {
   JamLoopDefinition,
   SoundFontMetadata,
 } from '../audio/types';
+import { exportStudioStemsZip } from '../audio/StemsExporter';
 import { exportStudioProjectToWav } from '../audio/wavExporter';
 import type { LearnSessionResult, SongBestRecord } from '../learn/learnEvaluator';
 import {
@@ -41,7 +42,7 @@ import {
   type GamificationState,
   type SkillBranchId,
 } from '../gamification/gamificationEngine';
-import { FeatureGate } from '../licensing/FeatureGate';
+import { FeatureGate, type FeatureKey, type LicenseSnapshot } from '../licensing/FeatureGate';
 import { MultiMidiRouter } from '../midi/MultiMidiRouter';
 import { VirtualMidiAdapter } from '../midi/VirtualMidiAdapter';
 import { WebMidiAdapter } from '../midi/WebMidiAdapter';
@@ -56,6 +57,7 @@ import {
   HybridPluginHostAdapter,
   type NativeScannedPluginInfo,
 } from '../plugins/WebPluginHost';
+import { createBbsPackBlob, parseBbsPackJson } from '../storage/bbsPack';
 import { SOUND_HUB_CATALOG } from '../storage/soundHubCatalog';
 import { createStorageAdapter, type StorageAdapter } from '../storage/StorageAdapter';
 
@@ -107,6 +109,7 @@ export interface StudioRuntimeSnapshot {
     bypassed: boolean;
     params: PluginParameterInfo[];
   }>;
+  license: LicenseSnapshot;
 }
 
 /**
@@ -325,6 +328,7 @@ export class StudioRuntime {
       scannedPlugins: [...this.scannedPlugins],
       pluginScanDirs: this.pluginHost.getCapabilities().scanDirectories,
       activeInsertPlugins: structuredClone(this.activeInsertPlugins),
+      license: this.featureGate.getSnapshot(),
     };
   }
 
@@ -827,6 +831,60 @@ export class StudioRuntime {
   async exportStudioWav(repeats = 2): Promise<Blob> {
     const project = this.studioEngine.getState().project;
     return exportStudioProjectToWav(project, repeats);
+  }
+
+  async exportStudioStemsZip(repeats = 2): Promise<Blob> {
+    const project = this.studioEngine.getState().project;
+    return exportStudioStemsZip(project, repeats);
+  }
+
+  setStudioTrackCount(count: 8 | 16): void {
+    if (count === 16 && !this.featureGate.isAllowed('pro.studio_unlimited_tracks')) return;
+    this.studioEngine.setTrackCount(count);
+  }
+
+  setStudioLaunchpadBank(bank: 'A' | 'B'): void {
+    this.studioEngine.setLaunchpadBank(bank);
+  }
+
+  isFeatureAllowed(feature: FeatureKey): boolean {
+    return this.featureGate.isAllowed(feature);
+  }
+
+  setDevLicenseSimulation(unlockAll: boolean): void {
+    this.featureGate.setDevUnlockOverride(unlockAll);
+    this.emitSnapshot();
+  }
+
+  activateOfflineProKey(rawKey: string): boolean {
+    const ok = this.featureGate.activateOfflineKey(rawKey);
+    if (ok) {
+      this.midiRouter.triggerLaunchpadCelebration('BBS PRO!', { r: 127, g: 100, b: 0 });
+    }
+    this.emitSnapshot();
+    return ok;
+  }
+
+  exportMyBbsPack(packName: string, author: string): Blob {
+    return createBbsPackBlob(packName, author, this.userFrankenPatches, this.importedSongs);
+  }
+
+  async importBbsPackJson(text: string): Promise<{ importedPatches: number; importedSongs: number } | null> {
+    const parsed = parseBbsPackJson(text);
+    if (!parsed) return null;
+    if (parsed.frankenPatches.length > 0) {
+      this.userFrankenPatches = [...parsed.frankenPatches, ...this.userFrankenPatches];
+      await this.storage.set('franken-patches', 'my-sounds-v1', this.userFrankenPatches);
+    }
+    if (parsed.songs.length > 0) {
+      this.importedSongs = [...parsed.songs, ...this.importedSongs];
+      await this.storage.set('learn-songs', 'imported-v1', this.importedSongs);
+    }
+    this.emitSnapshot();
+    return {
+      importedPatches: parsed.frankenPatches.length,
+      importedSongs: parsed.songs.length,
+    };
   }
 
   getMasterAudioStream(): MediaStream | null {

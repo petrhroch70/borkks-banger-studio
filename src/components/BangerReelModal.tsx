@@ -1,7 +1,11 @@
 import { Circle, Download, Film, Square, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BangerReelRecorder, drawBangerReelFrame } from '../core/viral/bangerReels';
+import {
+  BangerReelRecorder,
+  drawBangerReelFrame,
+  type BangerReelThemeId,
+} from '../core/viral/bangerReels';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore } from '../store/useStudioStore';
 
@@ -19,12 +23,17 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [reelUrl, setReelUrl] = useState<string | null>(null);
   const [hideWatermarkPro, setHideWatermarkPro] = useState(false);
+  const [themeId, setThemeId] = useState<BangerReelThemeId>('cyber-neon');
+  const [quality, setQuality] = useState<'720p' | '1080p'>('720p');
 
   const snap = useStudioStore((s) => s.snapshot);
   const presets = useStudioStore((s) => s.presets);
   const activeSection = useStudioStore((s) => s.activeSection);
-  const devUnlockAll = useStudioStore((s) => s.devUnlockAll);
+  const isFeatureAllowed = useStudioStore((s) => s.isFeatureAllowed);
   const unlockAudio = useStudioStore((s) => s.unlockAudio);
+  const canProReels = isFeatureAllowed('pro.reels_4k_no_watermark');
+  const canvasWidth = canProReels && quality === '1080p' ? 1080 : 720;
+  const canvasHeight = canProReels && quality === '1080p' ? 1920 : 1280;
   const getWaveformSamples = useStudioStore((s) => s.getWaveformSamples);
   const getSpectrumLevels = useStudioStore((s) => s.getSpectrumLevels);
   const getMasterAudioStream = useStudioStore((s) => s.getMasterAudioStream);
@@ -59,9 +68,11 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
         subtitle: activeProfile.name,
         studioTitle: activeProfile.studioTitle,
         accentHex: theme.hex,
+        themeId,
+        activeNotes: useStudioStore.getState().snapshot.activeNotes,
         waveform: getWaveformSamples(),
         spectrum: getSpectrumLevels(16),
-        showWatermark: !(devUnlockAll && hideWatermarkPro),
+        showWatermark: !(canProReels && hideWatermarkPro),
         elapsedSec: (now - started) / 1000,
       });
       rafId = window.requestAnimationFrame(loop);
@@ -78,8 +89,11 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
     activeProfile.name,
     activeProfile.studioTitle,
     theme.hex,
-    devUnlockAll,
+    themeId,
+    canProReels,
     hideWatermarkPro,
+    canvasWidth,
+    canvasHeight,
     getWaveformSamples,
     getSpectrumLevels,
   ]);
@@ -130,8 +144,8 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
         <div className="mx-auto w-[225px] shrink-0">
           <canvas
             ref={canvasRef}
-            width={720}
-            height={1280}
+            width={canvasWidth}
+            height={canvasHeight}
             className="aspect-[9/16] w-full rounded-xl border border-zinc-700 bg-zinc-950 shadow-lg"
           />
         </div>
@@ -154,13 +168,59 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
             </div>
             <p className="mt-1 text-xs text-zinc-400">{t('reels.desc')}</p>
 
-            <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-xs">
+            <div className="mt-3 space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-xs">
               <div className="font-bold text-zinc-200">{displayTitle}</div>
-              <div className="mt-1 text-[11px] text-zinc-400">
-                720×1280 (9:16) • WebM • {t('reels.maxDuration')}
+              <div className="text-[11px] text-zinc-400">
+                {canvasWidth}×{canvasHeight} (9:16) • WebM • {t('reels.maxDuration')}
               </div>
-              {devUnlockAll && (
-                <label className="mt-2 flex items-center gap-2 text-[11px] text-amber-300">
+
+              {/* 3 Visual Themes */}
+              <div className="flex flex-wrap gap-1.5">
+                {(['cyber-neon', 'crimson-metal', 'pixel-arcade'] as BangerReelThemeId[]).map(
+                  (tid) => (
+                    <button
+                      key={tid}
+                      type="button"
+                      onClick={() => setThemeId(tid)}
+                      className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${
+                        themeId === tid
+                          ? theme.badgeClass
+                          : 'border-zinc-800 bg-zinc-900 text-zinc-400'
+                      }`}
+                    >
+                      {t(`reels.themes.${tid}`)}
+                    </button>
+                  )
+                )}
+              </div>
+
+              {/* 720p Free vs 1080p PRO */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setQuality('720p')}
+                  className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${
+                    quality === '720p' ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200' : 'border-zinc-800 text-zinc-400'
+                  }`}
+                >
+                  720p (FREE)
+                </button>
+                <button
+                  type="button"
+                  disabled={!canProReels}
+                  onClick={() => setQuality('1080p')}
+                  className={`rounded-lg border px-2 py-1 text-[10px] font-bold disabled:opacity-35 ${
+                    quality === '1080p' && canProReels
+                      ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                      : 'border-zinc-800 text-zinc-400'
+                  }`}
+                >
+                  1080p Full HD (PRO)
+                </button>
+              </div>
+
+              {canProReels && (
+                <label className="flex items-center gap-2 text-[11px] text-amber-300">
                   <input
                     type="checkbox"
                     checked={hideWatermarkPro}

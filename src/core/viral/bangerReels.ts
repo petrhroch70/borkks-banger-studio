@@ -90,7 +90,11 @@ export class BangerReelRecorder {
   }
 }
 
-/** Draw one animated 9:16 vertical Banger Reel frame onto a 720x1280 Canvas. */
+export type BangerReelThemeId = 'cyber-neon' | 'crimson-metal' | 'pixel-arcade';
+
+const NOTE_LABELS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+
+/** Draw one animated 9:16 vertical Banger Reel frame onto a 720x1280 or 1080x1920 Canvas. */
 export function drawBangerReelFrame(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -100,64 +104,95 @@ export function drawBangerReelFrame(
     subtitle: string;
     studioTitle: string;
     accentHex: string;
+    themeId?: BangerReelThemeId;
+    activeNotes?: readonly number[];
     waveform: number[];
     spectrum: number[];
     showWatermark: boolean;
     elapsedSec: number;
   }
 ): void {
-  const { title, subtitle, studioTitle, accentHex, waveform, spectrum, showWatermark, elapsedSec } =
-    params;
+  const {
+    title,
+    subtitle,
+    studioTitle,
+    accentHex,
+    themeId = 'cyber-neon',
+    activeNotes = [],
+    waveform,
+    spectrum,
+    showWatermark,
+    elapsedSec,
+  } = params;
 
-  // Deep cyber gradient background
-  const bg = ctx.createLinearGradient(0, 0, 0, height);
-  bg.addColorStop(0, '#09090b');
-  bg.addColorStop(0.5, '#111827');
-  bg.addColorStop(1, '#09090b');
+  ctx.save();
+  ctx.scale(width / 720, height / 1280);
+  const w = 720;
+  const h = 1280;
+
+  const palette =
+    themeId === 'crimson-metal'
+      ? { top: '#09090b', mid: '#2a0812', accent: '#f43f5e' }
+      : themeId === 'pixel-arcade'
+        ? { top: '#05140c', mid: '#0c2919', accent: '#4ade80' }
+        : { top: '#09090b', mid: '#111827', accent: accentHex };
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, palette.top);
+  bg.addColorStop(0.5, palette.mid);
+  bg.addColorStop(1, palette.top);
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, w, h);
 
-  // Subtle animated grid
-  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-  ctx.lineWidth = 1;
-  const scrollOffset = (elapsedSec * 40) % 48;
-  for (let y = scrollOffset; y < height; y += 48) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
+  // Theme-specific animated texture (grid or CRT scanlines)
+  if (themeId === 'pixel-arcade') {
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < h; y += 6) {
+      ctx.fillRect(0, y, w, 2);
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    const scrollOffset = (elapsedSec * 45) % 48;
+    for (let y = scrollOffset; y < h; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
   }
 
-  // Top Header Title
-  ctx.fillStyle = accentHex;
-  ctx.font = '900 22px monospace';
+  // Header
+  ctx.fillStyle = palette.accent;
+  ctx.font = themeId === 'pixel-arcade' ? '900 22px monospace' : '900 22px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('BANGER REEL • 9:16', width / 2, 92);
+  ctx.fillText(`BANGER REEL • ${themeId.toUpperCase()}`, w / 2, 92);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 44px sans-serif';
-  ctx.fillText(title.slice(0, 24), width / 2, 162);
+  ctx.fillText(title.slice(0, 24), w / 2, 162);
 
   ctx.fillStyle = '#a1a1aa';
   ctx.font = '600 22px sans-serif';
-  ctx.fillText(subtitle.slice(0, 34), width / 2, 206);
+  ctx.fillText(subtitle.slice(0, 34), w / 2, 206);
 
-  // Live Oscilloscope panel
-  const oscY = 270;
-  const oscH = 260;
-  ctx.fillStyle = 'rgba(9,9,11,0.75)';
-  ctx.fillRect(48, oscY, width - 96, oscH);
-  ctx.strokeStyle = `${accentHex}88`;
+  // Live Oscilloscope
+  const oscY = 260;
+  const oscH = 240;
+  ctx.fillStyle = 'rgba(9,9,11,0.78)';
+  ctx.fillRect(48, oscY, w - 96, oscH);
+  ctx.strokeStyle = `${palette.accent}99`;
   ctx.lineWidth = 3;
-  ctx.strokeRect(48, oscY, width - 96, oscH);
+  ctx.strokeRect(48, oscY, w - 96, oscH);
 
   ctx.beginPath();
-  ctx.strokeStyle = accentHex;
+  ctx.strokeStyle = palette.accent;
   ctx.lineWidth = 4;
-  ctx.shadowColor = accentHex;
+  ctx.shadowColor = palette.accent;
   ctx.shadowBlur = 16;
   if (waveform.length > 1) {
-    const step = (width - 120) / (waveform.length - 1);
+    const step = (w - 120) / (waveform.length - 1);
     for (let i = 0; i < waveform.length; i += 1) {
       const x = 60 + i * step;
       const y = oscY + oscH / 2 - (waveform[i] ?? 0) * (oscH * 0.42);
@@ -166,43 +201,60 @@ export function drawBangerReelFrame(
     }
   } else {
     ctx.moveTo(60, oscY + oscH / 2);
-    ctx.lineTo(width - 60, oscY + oscH / 2);
+    ctx.lineTo(w - 60, oscY + oscH / 2);
   }
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Live Spectrum Analyzer Bars
-  const specY = 580;
-  const specH = 210;
+  // Live Played Notes Pill Strip
+  const notesY = 532;
+  ctx.fillStyle = 'rgba(9,9,11,0.72)';
+  ctx.fillRect(48, notesY, w - 96, 56);
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.strokeRect(48, notesY, w - 96, 56);
+  const noteText =
+    activeNotes.length > 0
+      ? activeNotes
+          .slice(0, 6)
+          .map((n) => `${NOTE_LABELS[n % 12]}${Math.floor(n / 12) - 1}`)
+          .join('  •  ')
+      : 'PLAY LIVE NOTES';
+  ctx.fillStyle = activeNotes.length > 0 ? palette.accent : '#52525b';
+  ctx.font = '900 22px monospace';
+  ctx.fillText(noteText, w / 2, notesY + 36);
+
+  // Live Spectrum Bars
+  const specY = 620;
+  const specH = 190;
   const barCount = Math.max(8, spectrum.length || 16);
-  const barW = (width - 112) / barCount;
+  const barW = (w - 112) / barCount;
   for (let i = 0; i < barCount; i += 1) {
     const lvl = spectrum[i] ?? 0;
     const bh = Math.max(8, lvl * specH);
-    ctx.fillStyle = accentHex;
+    ctx.fillStyle = palette.accent;
     ctx.fillRect(56 + i * barW + 3, specY + specH - bh, Math.max(4, barW - 6), bh);
   }
 
-  // Animated 8x8 Launchpad Mini Visual Grid
-  const gridY = 840;
+  // Animated 8x8 Launchpad Grid
+  const gridY = 852;
   const cell = 34;
   const gap = 8;
   const totalGridW = 8 * cell + 7 * gap;
-  const gridX = (width - totalGridW) / 2;
+  const gridX = (w - totalGridW) / 2;
   for (let r = 0; r < 8; r += 1) {
     for (let c = 0; c < 8; c += 1) {
       const energy = spectrum[(c * 2) % Math.max(1, spectrum.length)] ?? 0;
-      const lit = 7 - r < Math.round(energy * 8);
-      ctx.fillStyle = lit ? accentHex : '#18181b';
+      const noteHit = activeNotes.some((n) => n % 8 === c);
+      const lit = 7 - r < Math.round(energy * 8) || (noteHit && r >= 6);
+      ctx.fillStyle = lit ? palette.accent : '#18181b';
       ctx.fillRect(gridX + c * (cell + gap), gridY + r * (cell + gap), cell, cell);
     }
   }
 
-  // Watermark (Free tier) or clean footer
   if (showWatermark) {
     ctx.fillStyle = 'rgba(255,255,255,0.88)';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(`Made in ${studioTitle}`, width / 2, height - 56);
+    ctx.fillText(`Made in ${studioTitle}`, w / 2, h - 52);
   }
-  ctx.textAlign = 'left';
+  ctx.restore();
 }
