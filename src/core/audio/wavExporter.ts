@@ -79,13 +79,15 @@ export async function exportStudioProjectToWav(
       if (isDrumTrack) {
         const kick = new Tone.MembraneSynth({ volume: -4 }).connect(trackGain);
         const snare = new Tone.NoiseSynth({
-          envelope: { attack: 0.002, decay: 0.14, sustain: 0 },
+          envelope: { attack: 0.004, decay: 0.14, sustain: 0, release: 0.05 },
           volume: -10,
         }).connect(trackGain);
-        const hat = new Tone.MetalSynth({
-          envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
-          volume: -18,
-        }).connect(trackGain);
+        const hatFilter = new Tone.Filter({ type: 'highpass', frequency: 7500 }).connect(trackGain);
+        const hat = new Tone.NoiseSynth({
+          noise: { type: 'white' },
+          envelope: { attack: 0.003, decay: 0.045, sustain: 0, release: 0.02 },
+          volume: -14,
+        }).connect(hatFilter);
 
         for (let rep = 0; rep < repeats; rep += 1) {
           const baseSec = rep * totalSteps * stepSec;

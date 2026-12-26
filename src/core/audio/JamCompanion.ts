@@ -103,8 +103,10 @@ export class JamCompanion {
   readonly output: Tone.Gain;
 
   private readonly kick: Tone.MembraneSynth;
+  private readonly snareBody: Tone.MembraneSynth;
   private readonly snare: Tone.NoiseSynth;
-  private readonly hat: Tone.MetalSynth;
+  private readonly hatFilter: Tone.Filter;
+  private readonly hat: Tone.NoiseSynth;
   private readonly bass: Tone.MonoSynth;
   private sequence: Tone.Sequence<number> | null = null;
 
@@ -124,20 +126,25 @@ export class JamCompanion {
       volume: -4,
     }).connect(this.output);
 
+    this.snareBody = new Tone.MembraneSynth({
+      pitchDecay: 0.025,
+      octaves: 2,
+      envelope: { attack: 0.004, decay: 0.1, sustain: 0, release: 0.06 },
+      volume: -9,
+    }).connect(this.output);
+
     this.snare = new Tone.NoiseSynth({
       noise: { type: 'white' },
-      envelope: { attack: 0.002, decay: 0.14, sustain: 0 },
+      envelope: { attack: 0.004, decay: 0.14, sustain: 0, release: 0.05 },
       volume: -10,
     }).connect(this.output);
 
-    this.hat = new Tone.MetalSynth({
-      envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
-      harmonicity: 5.1,
-      modulationIndex: 32,
-      resonance: 4200,
-      octaves: 1.5,
-      volume: -20,
-    }).connect(this.output);
+    this.hatFilter = new Tone.Filter({ type: 'highpass', frequency: 7500 }).connect(this.output);
+    this.hat = new Tone.NoiseSynth({
+      noise: { type: 'white' },
+      envelope: { attack: 0.003, decay: 0.04, sustain: 0, release: 0.02 },
+      volume: -15,
+    }).connect(this.hatFilter);
 
     this.bass = new Tone.MonoSynth({
       oscillator: { type: 'sawtooth' },
@@ -211,6 +218,7 @@ export class JamCompanion {
             this.kick.triggerAttackRelease('C1', '16n', time, 0.95);
           }
           if (activePattern.snareSteps.includes(step)) {
+            this.snareBody.triggerAttackRelease('E3', '16n', time, 0.75);
             this.snare.triggerAttackRelease('16n', time, 0.8);
           }
           if (activePattern.hatSteps.includes(step)) {
@@ -272,8 +280,10 @@ export class JamCompanion {
     this.sequence?.dispose();
     this.sequence = null;
     this.kick.dispose();
+    this.snareBody.dispose();
     this.snare.dispose();
     this.hat.dispose();
+    this.hatFilter.dispose();
     this.bass.dispose();
     this.output.dispose();
   }

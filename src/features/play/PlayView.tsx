@@ -18,7 +18,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ONE_SHOT_FX_BANK } from '../../assets/sounds/oneShotFx';
 import { detectChordName, isNoteInScale, SCALES } from '../../core/audio/musicTheory';
-import type { FxModuleId, PresetGenreTag } from '../../core/audio/types';
+import type { DrumPadSpec, FxModuleId, PresetGenreTag } from '../../core/audio/types';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore, type KeyboardRangeMode } from '../../store/useStudioStore';
 import { RotaryKnob } from '../../components/RotaryKnob';
@@ -37,6 +37,22 @@ const GENRE_FILTERS: ReadonlyArray<'all' | PresetGenreTag> = [
 ];
 
 const FX_ORDER: readonly FxModuleId[] = ['filter', 'drive', 'delay', 'reverb'];
+const STUDIO_DRUM_PADS: ReadonlyArray<{
+  id: string;
+  kind: DrumPadSpec['kind'] | 'sub808';
+  labelKey: string;
+  color: string;
+  hotkey: string;
+}> = [
+  { id: 'kick', kind: 'kick', labelKey: 'play.drumPads.kick', color: '#f43f5e', hotkey: '1' },
+  { id: 'snare', kind: 'snare', labelKey: 'play.drumPads.snare', color: '#f97316', hotkey: '2' },
+  { id: 'hihatClosed', kind: 'hihatClosed', labelKey: 'play.drumPads.hihatClosed', color: '#facc15', hotkey: '3' },
+  { id: 'hihatOpen', kind: 'hihatOpen', labelKey: 'play.drumPads.hihatOpen', color: '#a3e635', hotkey: '4' },
+  { id: 'tomLow', kind: 'tomLow', labelKey: 'play.drumPads.tomLow', color: '#22d3ee', hotkey: '5' },
+  { id: 'tomHigh', kind: 'tomHigh', labelKey: 'play.drumPads.tomHigh', color: '#38bdf8', hotkey: '6' },
+  { id: 'crash', kind: 'crash', labelKey: 'play.drumPads.crash', color: '#a855f7', hotkey: '7' },
+  { id: 'sub808', kind: 'sub808', labelKey: 'play.drumPads.sub808', color: '#ec4899', hotkey: '8' },
+];
 const FX_DEFAULTS: Readonly<Record<FxModuleId, { primary: number; secondary: number; color: string }>> = {
   filter: { primary: 0.92, secondary: 0.15, color: '#22d3ee' },
   drive: { primary: 0.45, secondary: 0.65, color: '#f97316' },
@@ -58,7 +74,8 @@ export function PlayView() {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [genreFilter, setGenreFilter] = useState<'all' | PresetGenreTag>('all');
-  const [padStripMode, setPadStripMode] = useState<'pads' | 'oneshots'>('pads');
+  const [padStripMode, setPadStripMode] = useState<'drums' | 'oneshots'>('drums');
+  const [litPadId, setLitPadId] = useState<string | null>(null);
 
   const presets = useStudioStore((s) => s.presets);
   const jamLoops = useStudioStore((s) => s.jamLoops);
@@ -73,7 +90,7 @@ export function PlayView() {
   const setMasterVolume = useStudioStore((s) => s.setMasterVolume);
   const noteOn = useStudioStore((s) => s.noteOn);
   const noteOff = useStudioStore((s) => s.noteOff);
-  const padTrigger = useStudioStore((s) => s.padTrigger);
+  const triggerDrumPadKind = useStudioStore((s) => s.triggerDrumPadKind);
   const triggerOneShotFx = useStudioStore((s) => s.triggerOneShotFx);
   const setPitchBend = useStudioStore((s) => s.setPitchBend);
   const setModWheel = useStudioStore((s) => s.setModWheel);
@@ -124,6 +141,30 @@ export function PlayView() {
     }
     return arr;
   }, [startNote, endNote]);
+
+  const blackKeysLayout = useMemo(() => {
+    const totalWhites = Math.max(1, whiteNotes.length);
+    const items: Array<{ note: number; leftPercent: number; widthPercent: number }> = [];
+    for (let idx = 0; idx < whiteNotes.length; idx += 1) {
+      const sharpNote = whiteNotes[idx]! + 1;
+      if (sharpNote <= endNote && isBlackKey(sharpNote)) {
+        items.push({
+          note: sharpNote,
+          leftPercent: ((idx + 1) / totalWhites) * 100,
+          widthPercent: (0.62 / totalWhites) * 100,
+        });
+      }
+    }
+    return items;
+  }, [whiteNotes, endNote]);
+
+  const handleDrumPadHit = (id: string, kind: DrumPadSpec['kind'] | 'sub808') => {
+    void triggerDrumPadKind(kind, 0.92);
+    setLitPadId(id);
+    window.setTimeout(() => {
+      setLitPadId((cur) => (cur === id ? null : cur));
+    }, 140);
+  };
 
   return (
     <div className="mx-auto flex max-w-[1920px] flex-col gap-3 p-3">
@@ -504,29 +545,26 @@ export function PlayView() {
           </div>
         </div>
 
-        {/* Full-Width Large Piano Keys (196px tall) */}
+        {/* Full-Width Large Piano Keys (196px tall) — Separate White & Opaque Black Layers */}
         <div className="relative flex h-[196px] select-none overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
           <div className="relative flex flex-1" style={{ minWidth: keyboardRange === '61' ? 980 : 680 }}>
-            {whiteNotes.map((note) => {
-              const active = activeNotesSet.has(note);
-              const vel = snap.activeNoteVelocities[note] ?? 0.85;
-              const inScale = isNoteInScale(note, selectedScale);
-              const sharpNote = note + 1;
-              const hasSharp = sharpNote <= endNote && isBlackKey(sharpNote);
-              const sharpActive = hasSharp && activeNotesSet.has(sharpNote);
-              const sharpVel = snap.activeNoteVelocities[sharpNote] ?? 0.85;
-              const sharpInScale = hasSharp && isNoteInScale(sharpNote, selectedScale);
+            {/* Layer 1: White Keys */}
+            <div className="flex flex-1 h-full">
+              {whiteNotes.map((note) => {
+                const active = activeNotesSet.has(note);
+                const vel = snap.activeNoteVelocities[note] ?? 0.85;
+                const inScale = isNoteInScale(note, selectedScale);
 
-              return (
-                <div key={note} className="relative flex flex-1">
+                return (
                   <button
+                    key={note}
                     type="button"
                     onPointerDown={() => void noteOn(note, 108)}
                     onPointerUp={() => noteOff(note)}
                     onPointerLeave={() => {
                       if (active) noteOff(note);
                     }}
-                    className={`flex flex-1 flex-col items-center justify-end rounded-b-lg border border-zinc-800 pb-2 text-[10px] font-bold transition-all duration-75 ${
+                    className={`flex flex-1 flex-col items-center justify-end rounded-b-lg border border-zinc-800 pb-2 text-[10px] font-bold transition-colors duration-75 ${
                       active
                         ? 'bbs-key-white-active text-zinc-950'
                         : inScale
@@ -537,7 +575,7 @@ export function PlayView() {
                       active
                         ? {
                             backgroundColor: theme.hex,
-                            boxShadow: `0 0 ${Math.round(12 + vel * 20)}px ${theme.hex}`,
+                            boxShadow: `inset 0 4px 12px rgba(0,0,0,0.3), 0 0 ${Math.round(12 + vel * 20)}px ${theme.hex}`,
                           }
                         : undefined
                     }
@@ -552,68 +590,80 @@ export function PlayView() {
                       {formatMidiNote(note)}
                     </span>
                   </button>
+                );
+              })}
+            </div>
 
-                  {hasSharp && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        void noteOn(sharpNote, 112);
-                      }}
-                      onPointerUp={(e) => {
-                        e.stopPropagation();
-                        noteOff(sharpNote);
-                      }}
-                      onPointerLeave={() => {
-                        if (sharpActive) noteOff(sharpNote);
-                      }}
-                      className={`absolute -right-[32%] top-0 z-10 flex h-[60%] w-[64%] flex-col items-center justify-end rounded-b-md border border-zinc-950 pb-1 text-[8px] font-bold transition-all duration-75 ${
-                        sharpActive
-                          ? 'bbs-key-black-active text-white'
-                          : sharpInScale
-                            ? 'bg-gradient-to-b from-zinc-700 to-zinc-900 text-cyan-300'
-                            : 'bbs-key-black text-zinc-400'
-                      }`}
-                      style={
-                        sharpActive
-                          ? {
-                              backgroundColor: '#f43f5e',
-                              boxShadow: `0 0 ${Math.round(10 + sharpVel * 18)}px #f43f5e`,
-                            }
-                          : undefined
-                      }
-                    >
-                      {sharpInScale && !sharpActive && (
-                        <span className="mb-0.5 h-1 w-1 rounded-full bg-cyan-400" />
-                      )}
-                      {keyboardRange !== '61' && <span>{NOTE_NAMES[sharpNote % 12]}</span>}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+            {/* Layer 2: Opaque Black Keys Overlay (Zero White-Border Bleed-Through) */}
+            <div className="pointer-events-none absolute inset-0 z-20">
+              {blackKeysLayout.map(({ note: sharpNote, leftPercent, widthPercent }) => {
+                const sharpActive = activeNotesSet.has(sharpNote);
+                const sharpVel = snap.activeNoteVelocities[sharpNote] ?? 0.85;
+                const sharpInScale = isNoteInScale(sharpNote, selectedScale);
+
+                return (
+                  <button
+                    key={sharpNote}
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      void noteOn(sharpNote, 112);
+                    }}
+                    onPointerUp={(e) => {
+                      e.stopPropagation();
+                      noteOff(sharpNote);
+                    }}
+                    onPointerLeave={() => {
+                      if (sharpActive) noteOff(sharpNote);
+                    }}
+                    className={`pointer-events-auto absolute top-0 flex h-[60%] -translate-x-1/2 flex-col items-center justify-end rounded-b-md border border-zinc-950 pb-1 text-[8px] font-bold transition-colors duration-75 ${
+                      sharpActive
+                        ? 'bbs-key-black-active text-white'
+                        : sharpInScale
+                          ? 'bg-gradient-to-b from-zinc-700 to-zinc-900 text-cyan-300'
+                          : 'bbs-key-black text-zinc-400'
+                    }`}
+                    style={{
+                      left: `${leftPercent}%`,
+                      width: `${widthPercent}%`,
+                      ...(sharpActive
+                        ? {
+                            boxShadow: `inset 0 4px 10px rgba(0,0,0,0.45), 0 0 ${Math.round(10 + sharpVel * 18)}px #f43f5e`,
+                          }
+                        : {}),
+                    }}
+                  >
+                    {sharpInScale && !sharpActive && (
+                      <span className="mb-0.5 h-1 w-1 rounded-full bg-cyan-400" />
+                    )}
+                    {keyboardRange !== '61' && <span>{NOTE_NAMES[sharpNote % 12]}</span>}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* Compact 16 Quick RGB Pads OR 20 Procedural One-Shot FX */}
-        <div className="mt-2.5 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
+        {/* Clear Drum Pads (8 Studio Finger-Drumming Pads) OR 20 Clean One-Shot FX Soundboard */}
+        <div className="mt-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setPadStripMode('pads')}
-                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  padStripMode === 'pads'
+                onClick={() => setPadStripMode('drums')}
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase ${
+                  padStripMode === 'drums'
                     ? theme.badgeClass
                     : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                {t('play.padsTitle')} (16)
+                <Drum className="h-3 w-3" />
+                <span>{t('play.padsTitle')} (8)</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPadStripMode('oneshots')}
-                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                className={`rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase ${
                   padStripMode === 'oneshots'
                     ? theme.badgeClass
                     : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
@@ -622,61 +672,75 @@ export function PlayView() {
                 {t('play.oneShotsTitle')} (20)
               </button>
             </div>
+            <span className="text-[11px] text-zinc-400">
+              {padStripMode === 'drums' ? t('play.padsHelperDrums') : t('play.padsHelperFx')}
+            </span>
           </div>
 
-          {padStripMode === 'pads' ? (
-            <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-16">
-              {Array.from({ length: 16 }, (_, idx) => {
-                const row = Math.floor(idx / 8);
-                const col = idx % 8;
-                const drumPad = activePreset.drumPads?.[idx % Math.max(1, activePreset.drumPads.length)];
-                const mappedNote = 36 + idx;
-                const active = activeNotesSet.has(mappedNote);
-                const padColors = ['#22d3ee', '#38bdf8', '#a855f7', '#f43f5e', '#f97316', '#facc15', '#4ade80', '#ec4899'];
-                const padColor = padColors[col] ?? '#22d3ee';
-
+          {padStripMode === 'drums' ? (
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+              {STUDIO_DRUM_PADS.map((pad) => {
+                const isLit = litPadId === pad.id;
                 return (
                   <button
-                    key={idx}
+                    key={pad.id}
                     type="button"
-                    onPointerDown={() => void padTrigger(row, col, true)}
-                    onPointerUp={() => void padTrigger(row, col, false)}
-                    onPointerLeave={() => {
-                      if (active) void padTrigger(row, col, false);
-                    }}
-                    className={`rounded-md border px-1 py-1.5 text-center text-[9px] font-bold transition ${
-                      active
+                    onPointerDown={() => handleDrumPadHit(pad.id, pad.kind)}
+                    className={`flex flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center transition duration-75 ${
+                      isLit
                         ? 'scale-[0.96] text-zinc-950'
-                        : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                        : 'border-zinc-800 bg-zinc-950/90 text-zinc-200 hover:border-zinc-600 hover:bg-zinc-900'
                     }`}
                     style={
-                      active
-                        ? { backgroundColor: padColor, borderColor: padColor, boxShadow: `0 0 10px ${padColor}` }
-                        : { borderBottomColor: `${padColor}88`, borderBottomWidth: 2 }
+                      isLit
+                        ? {
+                            backgroundColor: pad.color,
+                            borderColor: pad.color,
+                            boxShadow: `0 0 18px ${pad.color}`,
+                          }
+                        : {
+                            borderBottomColor: pad.color,
+                            borderBottomWidth: 3,
+                          }
                     }
                   >
-                    <div className="truncate">
-                      {activePreset.engine === 'drums' && drumPad
-                        ? drumPad.shortLabel
-                        : `P${idx + 1}`}
-                    </div>
+                    <span className="truncate text-[11px] font-black tracking-wide">
+                      {t(pad.labelKey)}
+                    </span>
                   </button>
                 );
               })}
             </div>
           ) : (
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5 lg:grid-cols-10">
-              {ONE_SHOT_FX_BANK.map((fx) => (
-                <button
-                  key={fx.id}
-                  type="button"
-                  onPointerDown={() => void triggerOneShotFx(fx.id)}
-                  className="rounded-md border border-zinc-800 bg-zinc-950 px-1.5 py-1.5 text-center text-[9px] font-bold text-zinc-200 transition hover:bg-zinc-800 active:scale-95"
-                  style={{ borderBottomColor: fx.color, borderBottomWidth: 2 }}
-                >
-                  <div className="truncate">{t(fx.labelKey)}</div>
-                </button>
-              ))}
+              {ONE_SHOT_FX_BANK.map((fx) => {
+                const isLit = litPadId === fx.id;
+                return (
+                  <button
+                    key={fx.id}
+                    type="button"
+                    onPointerDown={() => {
+                      void triggerOneShotFx(fx.id);
+                      setLitPadId(fx.id);
+                      window.setTimeout(() => {
+                        setLitPadId((cur) => (cur === fx.id ? null : cur));
+                      }, 160);
+                    }}
+                    className={`rounded-lg border px-1.5 py-2 text-center text-[10px] font-bold transition duration-75 ${
+                      isLit
+                        ? 'scale-95 text-zinc-950'
+                        : 'border-zinc-800 bg-zinc-950 text-zinc-200 hover:bg-zinc-800'
+                    }`}
+                    style={
+                      isLit
+                        ? { backgroundColor: fx.color, borderColor: fx.color, boxShadow: `0 0 12px ${fx.color}` }
+                        : { borderBottomColor: fx.color, borderBottomWidth: 2 }
+                    }
+                  >
+                    <div className="truncate">{t(fx.labelKey)}</div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

@@ -118,6 +118,21 @@ export function FrankensoundView() {
   const useEnTerms = i18n.language.startsWith('en') || showEnStudioTerms;
   const activeNotesSet = useMemo(() => new Set(snap.activeNotes), [snap.activeNotes]);
   const whiteNotes = useMemo(() => MINI_KEYS_NOTES.filter((n) => !isBlackKey(n)), []);
+  const blackKeysLayout = useMemo(() => {
+    const totalWhites = Math.max(1, whiteNotes.length);
+    const items: Array<{ note: number; leftPercent: number; widthPercent: number }> = [];
+    for (let idx = 0; idx < whiteNotes.length; idx += 1) {
+      const sharpNote = whiteNotes[idx]! + 1;
+      if (sharpNote <= 72 && isBlackKey(sharpNote)) {
+        items.push({
+          note: sharpNote,
+          leftPercent: ((idx + 1) / totalWhites) * 100,
+          widthPercent: (0.62 / totalWhites) * 100,
+        });
+      }
+    }
+    return items;
+  }, [whiteNotes]);
 
   const chassisFactoryPatches = useMemo(
     () => factoryPatches.filter((p) => p.chassis === patch.chassis),
@@ -665,53 +680,62 @@ export function FrankensoundView() {
             <span>{t(tipKey)}</span>
           </div>
 
-          {/* Built-in Compact Playable Mini-Keyboard */}
+          {/* Built-in Compact Playable Mini-Keyboard (Separate White & Opaque Black Layers) */}
           <div className="relative flex h-24 select-none overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 p-1">
             <div className="relative flex min-w-[540px] flex-1">
-              {whiteNotes.map((note) => {
-                const active = activeNotesSet.has(note);
-                const sharpNote = note + 1;
-                const hasSharp = sharpNote <= 72 && isBlackKey(sharpNote);
-                const sharpActive = hasSharp && activeNotesSet.has(sharpNote);
+              <div className="flex flex-1 h-full">
+                {whiteNotes.map((note) => {
+                  const active = activeNotesSet.has(note);
 
-                return (
-                  <div key={note} className="relative flex flex-1">
+                  return (
                     <button
+                      key={note}
                       type="button"
                       onPointerDown={() => void noteOn(note, 108)}
                       onPointerUp={() => noteOff(note)}
                       onPointerLeave={() => {
                         if (active) noteOff(note);
                       }}
-                      className={`flex flex-1 flex-col items-center justify-end rounded-b-md border border-zinc-800 pb-1 text-[9px] font-bold transition ${
-                        active ? 'text-zinc-950' : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
+                      className={`flex flex-1 flex-col items-center justify-end rounded-b-md border border-zinc-800 pb-1 text-[9px] font-bold transition-colors ${
+                        active ? 'text-zinc-950' : 'bbs-key-white text-zinc-600'
                       }`}
                       style={active ? { backgroundColor: chassisTheme.accent } : undefined}
                     >
                       <span>{`${NOTE_NAMES[note % 12]}${Math.floor(note / 12) - 1}`}</span>
                     </button>
-                    {hasSharp && (
-                      <button
-                        type="button"
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          void noteOn(sharpNote, 112);
-                        }}
-                        onPointerUp={(e) => {
-                          e.stopPropagation();
-                          noteOff(sharpNote);
-                        }}
-                        onPointerLeave={() => {
-                          if (sharpActive) noteOff(sharpNote);
-                        }}
-                        className={`absolute -right-[32%] top-0 z-10 h-[58%] w-[64%] rounded-b border border-zinc-950 transition ${
-                          sharpActive ? 'bg-rose-500' : 'bg-zinc-900 hover:bg-zinc-800'
-                        }`}
-                      />
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              <div className="pointer-events-none absolute inset-0 z-20">
+                {blackKeysLayout.map(({ note: sharpNote, leftPercent, widthPercent }) => {
+                  const sharpActive = activeNotesSet.has(sharpNote);
+                  return (
+                    <button
+                      key={sharpNote}
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        void noteOn(sharpNote, 112);
+                      }}
+                      onPointerUp={(e) => {
+                        e.stopPropagation();
+                        noteOff(sharpNote);
+                      }}
+                      onPointerLeave={() => {
+                        if (sharpActive) noteOff(sharpNote);
+                      }}
+                      className={`pointer-events-auto absolute top-0 h-[58%] -translate-x-1/2 rounded-b border border-zinc-950 transition-colors ${
+                        sharpActive ? 'bbs-key-black-active' : 'bbs-key-black'
+                      }`}
+                      style={{
+                        left: `${leftPercent}%`,
+                        width: `${widthPercent}%`,
+                      }}
+                    />
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>

@@ -4,6 +4,7 @@ import type { OneShotFxKind } from '../assets/sounds/oneShotFx';
 import type { StudioQuantizeMode, StudioTrack } from '../core/audio/StudioEngine';
 import type {
   AudioPresetDefinition,
+  DrumPadSpec,
   FxModuleId,
   JamLoopDefinition,
 } from '../core/audio/types';
@@ -53,6 +54,7 @@ interface StudioStoreState {
   getWaveformSamples: () => number[];
   setPlayVoiceMode: (mode: 'preset' | 'franken' | 'sf2') => void;
   triggerOneShotFx: (kind: OneShotFxKind) => Promise<void>;
+  triggerDrumPadKind: (kind: DrumPadSpec['kind'] | 'sub808', velocity?: number) => Promise<void>;
   playCalibrationPulse: () => Promise<void>;
   activateSoundFont: (sf2Id: string, sampleIndex?: number) => Promise<boolean>;
   selectFrankenChassis: (chassis: FrankenChassisId) => void;
@@ -225,6 +227,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
 
   setPlayVoiceMode: (mode) => getStudioRuntime().setPlayVoiceMode(mode),
   triggerOneShotFx: (kind) => getStudioRuntime().triggerOneShotFx(kind),
+  triggerDrumPadKind: (kind, velocity) => getStudioRuntime().triggerDrumPadKind(kind, velocity),
   playCalibrationPulse: () => getStudioRuntime().playCalibrationPulse(),
   activateSoundFont: (sf2Id, idx) => getStudioRuntime().activateSoundFont(sf2Id, idx),
 

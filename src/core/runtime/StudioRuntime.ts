@@ -13,6 +13,7 @@ import {
 } from '../audio/StudioEngine';
 import type {
   AudioPresetDefinition,
+  DrumPadSpec,
   FxModuleId,
   FxRackState,
   JamLoopDefinition,
@@ -389,6 +390,14 @@ export class StudioRuntime {
   async triggerOneShotFx(kind: OneShotFxKind): Promise<void> {
     if (!this.audio.isUnlocked()) await this.unlockAudio();
     this.audio.triggerOneShotFx(kind);
+  }
+
+  async triggerDrumPadKind(
+    kind: DrumPadSpec['kind'] | 'sub808',
+    velocity = 0.88
+  ): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.audio.triggerDrumPadKind(kind, velocity);
   }
 
   async playCalibrationPulse(): Promise<void> {
@@ -1157,6 +1166,16 @@ export class StudioRuntime {
           } else {
             this.audio.noteOn(event.note, event.velocity);
           }
+        } else {
+          // Safely unlock Web Audio on first keyboard/MIDI user gesture and trigger the note
+          void this.unlockAudio().then((ok) => {
+            if (!ok) return;
+            if (this.micChromaticActive && this.micSampler.getState().hasSample) {
+              this.micSampler.playChromaticNote(event.note, event.velocity);
+            } else {
+              this.audio.noteOn(event.note, event.velocity);
+            }
+          });
         }
         this.studioEngine.recordIncomingMidiNote(event.deviceId, event.note, event.velocity);
         this.emitSnapshot();

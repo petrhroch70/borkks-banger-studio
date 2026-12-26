@@ -4,6 +4,7 @@ import { FrankenSynthEngine } from '../frankensound/FrankenSynthEngine';
 import type { FrankenPatch } from '../frankensound/types';
 import { FxRack } from './FxRack';
 import { JamCompanion, STARTER_JAM_LOOPS } from './JamCompanion';
+import { playCleanOneShotFx } from './OneShotFxSynth';
 import { PresetRegistry } from './PresetRegistry';
 import { BasicSoundFontLoader } from './SoundFontLoader';
 import type {
@@ -21,102 +22,136 @@ function midiToFrequency(note: number): number {
 
 interface DrumVoiceBank {
   kick: Tone.MembraneSynth;
-  snare: Tone.NoiseSynth;
-  hihatClosed: Tone.MetalSynth;
-  hihatOpen: Tone.MetalSynth;
+  sub808: Tone.MembraneSynth;
+  snareBody: Tone.MembraneSynth;
+  snareNoise: Tone.NoiseSynth;
+  snareFilter: Tone.Filter;
+  hihatClosed: Tone.NoiseSynth;
+  hihatOpen: Tone.NoiseSynth;
+  hatFilter: Tone.Filter;
   tomLow: Tone.MembraneSynth;
   tomHigh: Tone.MembraneSynth;
-  crash: Tone.MetalSynth;
-  ride: Tone.MetalSynth;
+  crashNoise: Tone.NoiseSynth;
+  crashTone: Tone.FMSynth;
+  crashFilter: Tone.Filter;
+  rideTone: Tone.FMSynth;
   output: Tone.Gain;
   dispose: () => void;
 }
 
+/**
+ * Clean, studio-grade synthesized drum voice bank (click-free highpass noise cymbals +
+ * 2-layer snare body+snap + punchy sub/rock kick). Routed before Tone.Limiter(-1).
+ */
 function createDrumVoiceBank(): DrumVoiceBank {
-  const output = new Tone.Gain(1);
+  const output = new Tone.Gain(0.95);
 
   const kick = new Tone.MembraneSynth({
     pitchDecay: 0.045,
-    octaves: 6,
-    envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.12 },
+    octaves: 5.5,
+    envelope: { attack: 0.005, decay: 0.28, sustain: 0, release: 0.12 },
     volume: -2,
   }).connect(output);
 
-  const snare = new Tone.NoiseSynth({
-    noise: { type: 'white' },
-    envelope: { attack: 0.002, decay: 0.17, sustain: 0 },
+  const sub808 = new Tone.MembraneSynth({
+    pitchDecay: 0.08,
+    octaves: 4,
+    envelope: { attack: 0.008, decay: 0.65, sustain: 0.08, release: 0.3 },
+    volume: -3,
+  }).connect(output);
+
+  const snareBody = new Tone.MembraneSynth({
+    pitchDecay: 0.025,
+    octaves: 2,
+    envelope: { attack: 0.004, decay: 0.12, sustain: 0, release: 0.08 },
     volume: -6,
   }).connect(output);
 
-  const hihatClosed = new Tone.MetalSynth({
-    envelope: { attack: 0.001, decay: 0.055, release: 0.01 },
-    harmonicity: 5.1,
-    modulationIndex: 32,
-    resonance: 4500,
-    octaves: 1.5,
-    volume: -15,
-  }).connect(output);
+  const snareFilter = new Tone.Filter({ type: 'bandpass', frequency: 2200, Q: 0.9 }).connect(output);
+  const snareNoise = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.004, decay: 0.16, sustain: 0, release: 0.06 },
+    volume: -7,
+  }).connect(snareFilter);
 
-  const hihatOpen = new Tone.MetalSynth({
-    envelope: { attack: 0.002, decay: 0.32, release: 0.12 },
-    harmonicity: 5.1,
-    modulationIndex: 34,
-    resonance: 4000,
-    octaves: 1.5,
-    volume: -14,
-  }).connect(output);
+  const hatFilter = new Tone.Filter({ type: 'highpass', frequency: 7200 }).connect(output);
+  const hihatClosed = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.003, decay: 0.045, sustain: 0, release: 0.02 },
+    volume: -12,
+  }).connect(hatFilter);
+
+  const hihatOpen = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.004, decay: 0.28, sustain: 0, release: 0.12 },
+    volume: -11,
+  }).connect(hatFilter);
 
   const tomLow = new Tone.MembraneSynth({
-    pitchDecay: 0.06,
-    octaves: 3,
-    envelope: { attack: 0.002, decay: 0.34, sustain: 0, release: 0.12 },
+    pitchDecay: 0.055,
+    octaves: 2.8,
+    envelope: { attack: 0.005, decay: 0.32, sustain: 0, release: 0.12 },
     volume: -4,
   }).connect(output);
 
   const tomHigh = new Tone.MembraneSynth({
-    pitchDecay: 0.05,
-    octaves: 3,
-    envelope: { attack: 0.002, decay: 0.24, sustain: 0, release: 0.1 },
+    pitchDecay: 0.045,
+    octaves: 2.6,
+    envelope: { attack: 0.005, decay: 0.24, sustain: 0, release: 0.1 },
     volume: -4,
   }).connect(output);
 
-  const crash = new Tone.MetalSynth({
-    envelope: { attack: 0.003, decay: 0.95, release: 0.4 },
-    harmonicity: 3.8,
-    modulationIndex: 42,
-    resonance: 3400,
-    octaves: 2,
-    volume: -12,
-  }).connect(output);
+  const crashFilter = new Tone.Filter({ type: 'highpass', frequency: 4800 }).connect(output);
+  const crashNoise = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.008, decay: 0.85, sustain: 0, release: 0.45 },
+    volume: -11,
+  }).connect(crashFilter);
+  const crashTone = new Tone.FMSynth({
+    harmonicity: 5.4,
+    modulationIndex: 14,
+    envelope: { attack: 0.006, decay: 0.55, sustain: 0, release: 0.35 },
+    volume: -18,
+  }).connect(crashFilter);
 
-  const ride = new Tone.MetalSynth({
-    envelope: { attack: 0.002, decay: 0.52, release: 0.22 },
-    harmonicity: 6.2,
-    modulationIndex: 28,
-    resonance: 5200,
-    octaves: 1.4,
-    volume: -14,
-  }).connect(output);
+  const rideTone = new Tone.FMSynth({
+    harmonicity: 6.1,
+    modulationIndex: 10,
+    envelope: { attack: 0.004, decay: 0.42, sustain: 0, release: 0.25 },
+    volume: -15,
+  }).connect(crashFilter);
 
   return {
     kick,
-    snare,
+    sub808,
+    snareBody,
+    snareNoise,
+    snareFilter,
     hihatClosed,
     hihatOpen,
+    hatFilter,
     tomLow,
     tomHigh,
-    crash,
-    ride,
+    crashNoise,
+    crashTone,
+    crashFilter,
+    rideTone,
     output,
     dispose() {
       kick.dispose();
-      snare.dispose();
+      sub808.dispose();
+      snareBody.dispose();
+      snareNoise.dispose();
+      snareFilter.dispose();
       hihatClosed.dispose();
       hihatOpen.dispose();
+      hatFilter.dispose();
       tomLow.dispose();
       tomHigh.dispose();
-      crash.dispose();
-      ride.dispose();
+      crashNoise.dispose();
+      crashTone.dispose();
+      crashFilter.dispose();
+      rideTone.dispose();
       output.dispose();
     },
   };
@@ -138,6 +173,7 @@ export class AudioEngine {
   private insertChorus: Tone.Chorus | null = null;
   private insertCrusher: Tone.BitCrusher | null = null;
   private insertAutoWah: Tone.AutoWah | null = null;
+  private masterCompressor: Tone.Compressor | null = null;
   private masterLimiter: Tone.Limiter | null = null;
   private spectrumAnalyser: Tone.Analyser | null = null;
   private waveformAnalyser: Tone.Analyser | null = null;
@@ -152,7 +188,6 @@ export class AudioEngine {
   private sf2Sampler: Tone.Sampler | null = null;
   private activeSf2Name: string | null = null;
   private fxSynth: Tone.Synth | null = null;
-  private fxNoise: Tone.NoiseSynth | null = null;
   private drumBank: DrumVoiceBank | null = null;
 
   private unlocked = false;
@@ -242,108 +277,58 @@ export class AudioEngine {
     this.fxSynth?.triggerAttackRelease('C6', '32n', Tone.now(), 0.75);
   }
 
-  /** Synthesizes one of 20 procedural One-Shot FX routed safely before Tone.Limiter(-1). */
+  /** Synthesizes one of 20 clean, click-free procedural One-Shot FX before Tone.Limiter(-1). */
   triggerOneShotFx(kind: OneShotFxKind): void {
     if (!this.unlocked) return;
     this.ensureGraph();
+    if (!this.masterGain) return;
+    playCleanOneShotFx(kind, this.masterGain);
+  }
+
+  /**
+   * Direct drum pad trigger (independent of active keyboard preset) for finger-drumming
+   * and Learn arcade drum groove accompaniment.
+   */
+  triggerDrumPadKind(
+    kind: DrumPadSpec['kind'] | 'sub808',
+    velocity = 0.88
+  ): void {
+    if (!this.unlocked) return;
+    this.ensureGraph();
+    if (!this.drumBank) return;
     const now = Tone.now();
-    const synth = this.fxSynth;
-    const noise = this.fxNoise;
-    if (!synth || !noise) return;
+    const vel = Math.max(0.1, Math.min(1, velocity));
 
     switch (kind) {
-      case 'riser':
-        synth.oscillator.type = 'sawtooth';
-        synth.triggerAttack(180, now, 0.7);
-        synth.frequency.exponentialRampToValueAtTime(1800, now + 0.9);
-        synth.triggerRelease(now + 0.95);
+      case 'kick':
+        this.drumBank.kick.triggerAttackRelease('C1', '8n', now, vel);
         break;
-      case 'bassDrop':
-      case 'subDrop':
-        synth.oscillator.type = 'sine';
-        synth.triggerAttack(kind === 'subDrop' ? 110 : 150, now, 0.95);
-        synth.frequency.exponentialRampToValueAtTime(32, now + 0.75);
-        synth.triggerRelease(now + 0.8);
+      case 'sub808':
+        this.drumBank.sub808.triggerAttackRelease('E1', '4n', now, vel);
         break;
-      case 'scratch':
-        synth.oscillator.type = 'sawtooth';
-        synth.triggerAttack(420, now, 0.75);
-        synth.frequency.linearRampToValueAtTime(1100, now + 0.08);
-        synth.frequency.linearRampToValueAtTime(240, now + 0.18);
-        synth.triggerRelease(now + 0.22);
+      case 'snare':
+        this.drumBank.snareBody.triggerAttackRelease('E3', '16n', now, vel * 0.85);
+        this.drumBank.snareNoise.triggerAttackRelease('16n', now, vel);
         break;
-      case 'horrorScreech':
-        synth.oscillator.type = 'square';
-        synth.triggerAttack(1480, now, 0.6);
-        synth.frequency.linearRampToValueAtTime(2150, now + 0.25);
-        synth.frequency.linearRampToValueAtTime(920, now + 0.55);
-        synth.triggerRelease(now + 0.6);
-        noise.triggerAttackRelease('4n', now, 0.45);
+      case 'hihatClosed':
+        this.drumBank.hihatClosed.triggerAttackRelease('32n', now, vel * 0.85);
         break;
-      case 'staticBurst':
-      case 'vinylCrackle':
-        noise.triggerAttackRelease(kind === 'vinylCrackle' ? '32n' : '8n', now, 0.7);
+      case 'hihatOpen':
+        this.drumBank.hihatOpen.triggerAttackRelease('8n', now, vel * 0.85);
         break;
-      case 'coin8bit':
-        synth.oscillator.type = 'square';
-        synth.triggerAttackRelease('B5', '32n', now, 0.75);
-        synth.triggerAttackRelease('E6', '8n', now + 0.07, 0.75);
+      case 'tomLow':
+        this.drumBank.tomLow.triggerAttackRelease('G1', '8n', now, vel);
         break;
-      case 'laser8bit':
-        synth.oscillator.type = 'square';
-        synth.triggerAttack(1600, now, 0.7);
-        synth.frequency.exponentialRampToValueAtTime(160, now + 0.18);
-        synth.triggerRelease(now + 0.2);
+      case 'tomHigh':
+        this.drumBank.tomHigh.triggerAttackRelease('D2', '8n', now, vel);
         break;
-      case 'powerUp8bit':
-        synth.oscillator.type = 'square';
-        [523, 659, 784, 1046].forEach((f, idx) => {
-          synth.triggerAttackRelease(f, '32n', now + idx * 0.06, 0.7);
-        });
+      case 'crash':
+        this.drumBank.crashNoise.triggerAttackRelease('2n', now, vel * 0.85);
+        this.drumBank.crashTone.triggerAttackRelease('C5', '4n', now, vel * 0.45);
         break;
-      case 'gameOver':
-        synth.oscillator.type = 'square';
-        [440, 392, 349, 293].forEach((f, idx) => {
-          synth.triggerAttackRelease(f, '16n', now + idx * 0.12, 0.7);
-        });
-        break;
-      case 'bossHit':
-      case 'cinematicBoom':
-        synth.oscillator.type = 'triangle';
-        synth.triggerAttack(120, now, 0.95);
-        synth.frequency.exponentialRampToValueAtTime(28, now + 0.45);
-        synth.triggerRelease(now + 0.5);
-        noise.triggerAttackRelease('8n', now, 0.65);
-        break;
-      case 'glitchStutter':
-        synth.oscillator.type = 'square';
-        for (let i = 0; i < 5; i += 1) {
-          synth.triggerAttackRelease(300 + i * 190, '64n', now + i * 0.045, 0.65);
-        }
-        break;
-      case 'reverseCrash':
-        noise.triggerAttackRelease('2n', now, 0.6);
-        break;
-      case 'vocalYeah':
-      case 'vocalHey':
-        synth.oscillator.type = 'sawtooth';
-        synth.triggerAttack(kind === 'vocalYeah' ? 280 : 390, now, 0.7);
-        synth.frequency.linearRampToValueAtTime(kind === 'vocalYeah' ? 340 : 310, now + 0.2);
-        synth.triggerRelease(now + 0.28);
-        break;
-      case 'cyberAlarm':
-        synth.oscillator.type = 'sawtooth';
-        synth.triggerAttackRelease(880, '16n', now, 0.65);
-        synth.triggerAttackRelease(660, '16n', now + 0.14, 0.65);
-        break;
-      case 'industrialClang':
-        this.drumBank?.crash.triggerAttackRelease('4n', now, 0.9);
-        break;
-      case 'airhorn':
-        synth.oscillator.type = 'sawtooth';
-        synth.triggerAttackRelease('G4', '16n', now, 0.8);
-        synth.triggerAttackRelease('G4', '16n', now + 0.11, 0.8);
-        synth.triggerAttackRelease('G4', '4n', now + 0.22, 0.85);
+      case 'ride':
+        this.drumBank.rideTone.triggerAttackRelease('G5', '8n', now, vel * 0.7);
+        this.drumBank.hihatClosed.triggerAttackRelease('16n', now, vel * 0.4);
         break;
     }
   }
@@ -683,7 +668,6 @@ export class AudioEngine {
     this.fmSynth?.dispose();
     this.sf2Sampler?.dispose();
     this.fxSynth?.dispose();
-    this.fxNoise?.dispose();
     this.drumBank?.dispose();
     this.presetFilter?.dispose();
     this.fxRack?.dispose();
@@ -692,6 +676,7 @@ export class AudioEngine {
     this.insertCrusher?.dispose();
     this.insertAutoWah?.dispose();
     this.masterGain?.dispose();
+    this.masterCompressor?.dispose();
     this.spectrumAnalyser?.dispose();
     this.waveformAnalyser?.dispose();
     this.masterLimiter?.dispose();
@@ -703,7 +688,6 @@ export class AudioEngine {
     this.fmSynth = null;
     this.sf2Sampler = null;
     this.fxSynth = null;
-    this.fxNoise = null;
     this.drumBank = null;
     this.presetFilter = null;
     this.fxRack = null;
@@ -712,6 +696,7 @@ export class AudioEngine {
     this.insertCrusher = null;
     this.insertAutoWah = null;
     this.masterGain = null;
+    this.masterCompressor = null;
     this.spectrumAnalyser = null;
     this.waveformAnalyser = null;
     this.mediaStreamDest = null;
@@ -722,8 +707,14 @@ export class AudioEngine {
   private ensureGraph(): void {
     if (this.masterLimiter) return;
 
-    // Mandatory hearing protection: hard limiter at -1 dBFS right before Tone destination
+    // Mandatory hearing protection: glue compressor -> hard limiter at -1 dBFS before destination
     this.masterLimiter = new Tone.Limiter(-1).toDestination();
+    this.masterCompressor = new Tone.Compressor({
+      threshold: -14,
+      ratio: 3.5,
+      attack: 0.01,
+      release: 0.15,
+    }).connect(this.masterLimiter);
     this.spectrumAnalyser = new Tone.Analyser('fft', 32);
     this.waveformAnalyser = new Tone.Analyser('waveform', 256);
     this.masterLimiter.connect(this.spectrumAnalyser);
@@ -736,7 +727,7 @@ export class AudioEngine {
     }
 
     this.insertAutoWah = new Tone.AutoWah({ baseFrequency: 180, octaves: 4, sensitivity: -12, wet: 0 }).connect(
-      this.masterLimiter
+      this.masterCompressor
     );
     this.insertCrusher = new Tone.BitCrusher(8).connect(this.insertAutoWah);
     this.insertCrusher.wet.value = 0;
@@ -794,12 +785,6 @@ export class AudioEngine {
       volume: -8,
     }).connect(this.masterGain);
 
-    this.fxNoise = new Tone.NoiseSynth({
-      noise: { type: 'white' },
-      envelope: { attack: 0.004, decay: 0.25, sustain: 0.1 },
-      volume: -10,
-    }).connect(this.masterGain);
-
     this.jamCompanion = new JamCompanion();
     this.jamCompanion.output.connect(this.masterGain);
 
@@ -842,33 +827,6 @@ export class AudioEngine {
     const fallbackPad: DrumPadSpec | undefined =
       exact ?? pads[((midiNote % pads.length) + pads.length) % Math.max(1, pads.length)];
     if (!fallbackPad) return;
-
-    const now = Tone.now();
-    switch (fallbackPad.kind) {
-      case 'kick':
-        this.drumBank.kick.triggerAttackRelease('C1', '8n', now, velocity);
-        break;
-      case 'snare':
-        this.drumBank.snare.triggerAttackRelease('16n', now, velocity);
-        break;
-      case 'hihatClosed':
-        this.drumBank.hihatClosed.triggerAttackRelease('32n', now, velocity * 0.85);
-        break;
-      case 'hihatOpen':
-        this.drumBank.hihatOpen.triggerAttackRelease('8n', now, velocity * 0.85);
-        break;
-      case 'tomLow':
-        this.drumBank.tomLow.triggerAttackRelease('G1', '8n', now, velocity);
-        break;
-      case 'tomHigh':
-        this.drumBank.tomHigh.triggerAttackRelease('D2', '8n', now, velocity);
-        break;
-      case 'crash':
-        this.drumBank.crash.triggerAttackRelease('2n', now, velocity * 0.9);
-        break;
-      case 'ride':
-        this.drumBank.ride.triggerAttackRelease('4n', now, velocity * 0.8);
-        break;
-    }
+    this.triggerDrumPadKind(fallbackPad.kind, velocity);
   }
 }

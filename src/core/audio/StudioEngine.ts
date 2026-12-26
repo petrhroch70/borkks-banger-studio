@@ -205,8 +205,10 @@ export class StudioEngine {
   private metronomeHi: Tone.Synth | null = null;
   private metronomeLo: Tone.Synth | null = null;
   private drumKick: Tone.MembraneSynth | null = null;
+  private drumSnareBody: Tone.MembraneSynth | null = null;
   private drumSnare: Tone.NoiseSynth | null = null;
-  private drumHat: Tone.MetalSynth | null = null;
+  private drumHatFilter: Tone.Filter | null = null;
+  private drumHat: Tone.NoiseSynth | null = null;
   private synthVoices: Array<Tone.PolySynth<Tone.Synth>> = [];
 
   private midiRouter: MultiMidiRouter | null = null;
@@ -238,14 +240,22 @@ export class StudioEngine {
     }).connect(this.masterOut);
 
     this.drumKick = new Tone.MembraneSynth({ volume: -4 }).connect(this.masterOut);
+    this.drumSnareBody = new Tone.MembraneSynth({
+      pitchDecay: 0.025,
+      octaves: 2,
+      envelope: { attack: 0.004, decay: 0.1, sustain: 0, release: 0.06 },
+      volume: -8,
+    }).connect(this.masterOut);
     this.drumSnare = new Tone.NoiseSynth({
-      envelope: { attack: 0.002, decay: 0.14, sustain: 0 },
+      envelope: { attack: 0.004, decay: 0.14, sustain: 0, release: 0.05 },
       volume: -9,
     }).connect(this.masterOut);
-    this.drumHat = new Tone.MetalSynth({
-      envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
-      volume: -18,
-    }).connect(this.masterOut);
+    this.drumHatFilter = new Tone.Filter({ type: 'highpass', frequency: 7500 }).connect(this.masterOut);
+    this.drumHat = new Tone.NoiseSynth({
+      noise: { type: 'white' },
+      envelope: { attack: 0.003, decay: 0.045, sustain: 0, release: 0.02 },
+      volume: -14,
+    }).connect(this.drumHatFilter);
 
     const oscTypes: Array<'sawtooth' | 'triangle' | 'fatsawtooth' | 'square' | 'sine'> = [
       'sawtooth',
@@ -557,8 +567,10 @@ export class StudioEngine {
     this.metronomeHi?.dispose();
     this.metronomeLo?.dispose();
     this.drumKick?.dispose();
+    this.drumSnareBody?.dispose();
     this.drumSnare?.dispose();
     this.drumHat?.dispose();
+    this.drumHatFilter?.dispose();
     for (const s of this.synthVoices) s.dispose();
     this.synthVoices = [];
     this.masterOut?.dispose();
@@ -620,8 +632,10 @@ export class StudioEngine {
 
     if (trackIndex === 0 || track.instrumentId.includes('kit')) {
       if (midi <= 36) this.drumKick?.triggerAttackRelease('C1', '8n', now, vel);
-      else if (midi <= 40) this.drumSnare?.triggerAttackRelease('16n', now, vel);
-      else this.drumHat?.triggerAttackRelease('32n', now, vel * 0.75);
+      else if (midi <= 40) {
+        this.drumSnareBody?.triggerAttackRelease('E3', '16n', now, vel * 0.8);
+        this.drumSnare?.triggerAttackRelease('16n', now, vel);
+      } else this.drumHat?.triggerAttackRelease('32n', now, vel * 0.75);
       return;
     }
 
