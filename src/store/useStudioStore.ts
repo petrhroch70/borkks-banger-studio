@@ -99,6 +99,8 @@ interface StudioStoreState {
   deleteStudioProject: (projectId: string) => Promise<void>;
   exportStudioWav: (repeats?: number) => Promise<Blob>;
   getMasterAudioStream: () => MediaStream | null;
+  installSoundHubPack: (packId: string) => Promise<boolean>;
+  loadSoundFont: (fileName: string, buffer: ArrayBuffer) => Promise<{ bankName: string; isValidSf2: boolean }>;
   unlockAudio: () => Promise<void>;
   setVirtualMidiEnabled: (enabled: boolean) => void;
   setVirtualOctave: (octave: number) => void;
@@ -158,7 +160,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     const runtime = getStudioRuntime();
 
     runtime.subscribe((snapshot) => {
-      set({ snapshot });
+      set({ snapshot, presets: runtime.getPresets() });
     });
 
     await runtime.init(activeProfile.studioTitle);
@@ -281,6 +283,12 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   deleteStudioProject: (id) => getStudioRuntime().deleteStudioProject(id),
   exportStudioWav: (repeats) => getStudioRuntime().exportStudioWav(repeats),
   getMasterAudioStream: () => getStudioRuntime().getMasterAudioStream(),
+  installSoundHubPack: async (packId) => {
+    const ok = await getStudioRuntime().installSoundHubPack(packId);
+    set({ presets: getStudioRuntime().getPresets() });
+    return ok;
+  },
+  loadSoundFont: (fileName, buffer) => getStudioRuntime().loadSoundFont(fileName, buffer),
 
   unlockAudio: async () => {
     await getStudioRuntime().unlockAudio();

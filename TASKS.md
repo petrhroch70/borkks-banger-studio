@@ -104,10 +104,10 @@
 - [x] Mini Piano Roll editor pro MIDI klipy
 - [x] Ukládání/načítání projektů + 2 demo projekty + export PCM 16-bit `.wav`
 
-## Milník M6 — Virální Banger Reels (9:16), Sound Hub a finální QA audit
-- [ ] Banger Reels (`src/core/viral/bangerReels.ts`): 9:16 vertikální video + živý audio mix přes `MediaRecorder` + `FeatureGate` vodoznak
-- [ ] Sekce KNIHOVNA / SOUND HUB: offline katalog balíčků, Drag & Drop `.sf2`/`.wav`/`.mp3`/`.ogg`, záložka Pluginy (WAM2 + VST3/CLAP PRO info)
-- [ ] Finální QA audit (100 % shoda klíčů `cs.json`/`en.json`, žádné placeholdery, aktualizace `README.md` a `TASKS.md`)
+## Milník M6 — Virální Banger Reels (9:16), Sound Hub a finální QA audit (DOKONČENO)
+- [x] Banger Reels (`src/core/viral/bangerReels.ts`): 9:16 vertikální video + živý audio mix přes `MediaRecorder` + `FeatureGate` vodoznak
+- [x] Sekce KNIHOVNA / SOUND HUB: offline katalog balíčků, Drag & Drop `.sf2`/`.wav`/`.mp3`/`.ogg`, záložka Pluginy (WAM2 + VST3/CLAP PRO info)
+- [x] Finální QA audit (100 % shoda klíčů `cs.json`/`en.json`, žádné placeholdery, aktualizace `README.md` a `TASKS.md`)
 
 ## Fáze 5 (budoucí desktop PRO rozšíření)
 - [ ] Nativní Windows VST3 / CLAP host v `src-tauri/src/vst_bridge/`

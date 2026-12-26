@@ -1,5 +1,6 @@
 import {
   Disc3,
+  Film,
   FlaskConical,
   GraduationCap,
   Keyboard,
@@ -10,9 +11,11 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore, type AppSectionId } from '../store/useStudioStore';
+import { BangerReelModal } from './BangerReelModal';
 import { SpectrumVisualizer } from './SpectrumVisualizer';
 
 const NAV_ITEMS: ReadonlyArray<{
@@ -30,6 +33,7 @@ const NAV_ITEMS: ReadonlyArray<{
 
 export function Header() {
   const { t, i18n } = useTranslation();
+  const [reelModalOpen, setReelModalOpen] = useState(false);
   const activeSection = useStudioStore((s) => s.activeSection);
   const setActiveSection = useStudioStore((s) => s.setActiveSection);
   const audioUnlocked = useStudioStore((s) => s.snapshot.audioUnlocked);
@@ -94,9 +98,18 @@ export function Header() {
           })}
         </nav>
 
-        {/* Controls: Visualizer, EN studio terms (CZ only), Virtual MIDI, Language, Audio Unlock */}
+        {/* Controls: Visualizer, Banger Reel, EN studio terms (CZ only), Virtual MIDI, Language, Audio Unlock */}
         <div className="flex items-center gap-1.5">
           <SpectrumVisualizer color={theme.hex} barCount={12} />
+
+          <button
+            type="button"
+            onClick={() => setReelModalOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/15 px-2 py-1 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25"
+          >
+            <Film className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">{t('reels.button')}</span>
+          </button>
 
           {currentLang === 'cs' && (
             <button
@@ -165,6 +178,7 @@ export function Header() {
           </button>
         </div>
       </div>
+      <BangerReelModal open={reelModalOpen} onClose={() => setReelModalOpen(false)} />
     </header>
   );
 }

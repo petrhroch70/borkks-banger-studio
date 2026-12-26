@@ -51,6 +51,7 @@ import type {
   MidiNormalizedEvent,
 } from '../midi/types';
 import { StubPluginHostAdapter, type PluginHostAdapter } from '../plugins/PluginHostAdapter';
+import { SOUND_HUB_CATALOG } from '../storage/soundHubCatalog';
 import { createStorageAdapter, type StorageAdapter } from '../storage/StorageAdapter';
 
 export interface StudioRuntimeSnapshot {
@@ -88,6 +89,7 @@ export interface StudioRuntimeSnapshot {
   micChromaticActive: boolean;
   studio: StudioEngineState;
   savedStudioProjects: StudioProject[];
+  installedPackIds: string[];
 }
 
 /**
@@ -124,6 +126,7 @@ export class StudioRuntime {
   private gamification: GamificationState = createInitialGamificationState();
   private micChromaticActive = false;
   private savedStudioProjects: StudioProject[] = createDemoStudioProjects();
+  private installedPackIds: string[] = [];
   private sessionTimer: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<(snapshot: StudioRuntimeSnapshot) => void>();
   private cleanupFns: Array<() => void> = [];
@@ -176,6 +179,7 @@ export class StudioRuntime {
     await this.loadLearnData();
     await this.loadGamificationData();
     await this.loadStudioProjects();
+    await this.loadInstalledSoundPacks();
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
 
     this.cleanupFns.push(
@@ -268,6 +272,7 @@ export class StudioRuntime {
       micChromaticActive: this.micChromaticActive,
       studio: this.studioEngine.getState(),
       savedStudioProjects: structuredClone(this.savedStudioProjects),
+      installedPackIds: [...this.installedPackIds],
     };
   }
 
@@ -763,6 +768,34 @@ export class StudioRuntime {
     if (Array.isArray(stored) && stored.length > 0) {
       this.savedStudioProjects = stored;
       this.studioEngine.loadProject(stored[0]!);
+    }
+  }
+
+  async installSoundHubPack(packId: string): Promise<boolean> {
+    const pack = SOUND_HUB_CATALOG.find((p) => p.id === packId);
+    if (!pack || this.installedPackIds.includes(packId)) return false;
+
+    for (const preset of pack.presets) {
+      this.audio.presets.register(preset);
+    }
+    this.installedPackIds = [...this.installedPackIds, packId];
+    await this.storage.set('soundhub-packs', 'installed-v1', this.installedPackIds);
+    await this.awardXp(60, 'production', 'play');
+    this.emitSnapshot();
+    return true;
+  }
+
+  private async loadInstalledSoundPacks(): Promise<void> {
+    const stored = await this.storage.get<string[]>('soundhub-packs', 'installed-v1');
+    if (!Array.isArray(stored)) return;
+    this.installedPackIds = stored;
+    for (const packId of stored) {
+      const pack = SOUND_HUB_CATALOG.find((p) => p.id === packId);
+      if (pack) {
+        for (const preset of pack.presets) {
+          this.audio.presets.register(preset);
+        }
+      }
     }
   }
 

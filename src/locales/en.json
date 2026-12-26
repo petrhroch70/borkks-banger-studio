@@ -13,7 +13,7 @@
     "virtualMidi": "Virtual MIDI",
     "limiterActive": "Limiter -1 dB",
     "enTerms": "EN studio terms",
-    "coreLabel": "Core v0.2 (1B)"
+    "coreLabel": "v1.0 (Phases 1–4)"
   },
   "notice": {
     "btTitle": "Low-latency tip:",
@@ -510,6 +510,65 @@
       "triggerPad": "Trigger as Pad",
       "toChromatic": "Play Chromatic (61 Keys)",
       "sendToStitch": "Send to Frankensound STITCH"
+    }
+  },
+  "reels": {
+    "button": "Banger Reel 9:16",
+    "title": "Banger Reels — 9:16 Vertical Video",
+    "desc": "Capture up to 15 seconds of vertical video with live oscilloscope, spectrum, and studio audio ready for TikTok, Shorts, or Reels.",
+    "maxDuration": "Max 15 seconds",
+    "proNoWatermark": "BBS PRO: Hide video watermark",
+    "startRec": "Start 9:16 Recording",
+    "stopRec": "Stop Recording",
+    "downloadWebm": "Download Video (.webm)"
+  },
+  "soundhub": {
+    "tabs": {
+      "packs": "Sound Packs (CC0)",
+      "import": "Import .SF2 / Audio",
+      "plugins": "Plugins (WAM2 & VST3)"
+    },
+    "installedCount": "Installed packs: {{count}}",
+    "soundsUnit": "sounds",
+    "installPack": "Install Pack",
+    "installed": "Installed",
+    "dropZoneTitle": "Drop a .SF2 SoundFont or .WAV / .MP3 / .OGG here",
+    "dropZoneDesc": "SoundFonts register into your library and audio samples load immediately for 61-key chromatic play.",
+    "sf2Loaded": "SoundFont \"{{name}}\" validated and registered.",
+    "sf2Invalid": "File does not contain a valid RIFF/sfbk SoundFont2 header.",
+    "audioLoaded": "Sample \"{{name}}\" loaded into sampler and ready on the keyboard!",
+    "audioError": "Failed to decode audio file.",
+    "loadedSf2Title": "Loaded SoundFont2 Banks",
+    "noSf2Loaded": "No custom .sf2 files loaded yet.",
+    "wam2Title": "Web Audio Plugins (WAM2 Slots)",
+    "vstTitle": "Native Windows VST3 / CLAP Host (Phase 5)",
+    "vstDesc": "In the Windows desktop build (Tauri .exe), the Rust VstHostBridge scans your local VST3 and CLAP plugins natively.",
+    "vstProHint": "Available in BBS PRO (Banger Pass).",
+    "packs": {
+      "snes": {
+        "name": "Retro SNES & RPG SoundFont Pack",
+        "desc": "Iconic 16-bit game ocarina and dramatic boss organ built for indie OSTs."
+      },
+      "metal": {
+        "name": "Ultimate Metal & Djent Expansion",
+        "desc": "Crushing 8-string djent chug and screaming thrash pinch harmonics."
+      },
+      "ambient": {
+        "name": "Voxel Crystal Ambient Pack",
+        "desc": "Crystalline cavern bell plucks and long atmospheric tails."
+      },
+      "drums": {
+        "name": "Lo-Fi Dusty Drum Pack",
+        "desc": "Warm dusty vinyl drum kit for lo-fi and grunge loops."
+      }
+    },
+    "packPresets": {
+      "snesOcarina": "Classic 16-bit adventure ocarina",
+      "snesBossOrgan": "Dramatic 16-bit final boss organ",
+      "djentChug": "Down-tuned 8-string djent metal chug",
+      "thrashLead": "Aggressive thrash metal harmonic lead",
+      "crystalCave": "Crystalline cavern ambient bell pluck",
+      "lofiKit": "Warm dusty lo-fi drum kit"
     }
   },
   "profile": {

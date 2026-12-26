@@ -13,7 +13,7 @@
     "virtualMidi": "Virtuální MIDI",
     "limiterActive": "Omezovač -1 dB",
     "enTerms": "EN studiové pojmy",
-    "coreLabel": "Jádro v0.2 (1B)"
+    "coreLabel": "v1.0 (Fáze 1–4)"
   },
   "notice": {
     "btTitle": "Tip pro nízkou latenci:",
@@ -510,6 +510,65 @@
       "triggerPad": "Spustit jako Pad",
       "toChromatic": "Hrát chromaticky na 61 kláves",
       "sendToStitch": "Odeslat do Frankensound STITCH"
+    }
+  },
+  "reels": {
+    "button": "Banger Reel 9:16",
+    "title": "Banger Reels — Vertikální video 9:16",
+    "desc": "Nahraj až 15sekundové vertikální video s živým osciloskopem, spektrem a zvukem z aplikace pro TikTok, YouTube Shorts nebo Reels.",
+    "maxDuration": "Max 15 sekund",
+    "proNoWatermark": "BBS PRO: Skrýt vodoznak ve videu",
+    "startRec": "Spustit záznam 9:16",
+    "stopRec": "Zastavit záznam",
+    "downloadWebm": "Stáhnout video (.webm)"
+  },
+  "soundhub": {
+    "tabs": {
+      "packs": "Balíčky (CC0)",
+      "import": "Import .SF2 / Audio",
+      "plugins": "Pluginy (WAM2 & VST3)"
+    },
+    "installedCount": "Nainstalováno balíčků: {{count}}",
+    "soundsUnit": "zvuků",
+    "installPack": "Nainstalovat balíček",
+    "installed": "Nainstalováno",
+    "dropZoneTitle": "Přetáhni sem .SF2 SoundFont nebo .WAV / .MP3 / .OGG",
+    "dropZoneDesc": "SoundFonty se zaregistrují do knihovny a audio samply se okamžitě načtou pro hru na 61 kláves.",
+    "sf2Loaded": "SoundFont „{{name}}“ byl ověřen a zaregistrován.",
+    "sf2Invalid": "Soubor nemá platnou RIFF/sfbk hlavičku SoundFont2.",
+    "audioLoaded": "Vzorek „{{name}}“ načten do sampleru a připraven na klaviaturu!",
+    "audioError": "Nepodařilo se načíst audio soubor.",
+    "loadedSf2Title": "Načtené SoundFont2 banky",
+    "noSf2Loaded": "Zatím nejsou načtené žádné vlastní .sf2 soubory.",
+    "wam2Title": "Webové pluginy (WAM2 sloty)",
+    "vstTitle": "Nativní Windows VST3 / CLAP Host (Fáze 5)",
+    "vstDesc": "V desktopové verzi pro Windows (Tauri .exe) skenuje Rust VstHostBridge tvé lokální VST3 a CLAP pluginy bez potřeby prohlížeče.",
+    "vstProHint": "Dostupné v edici BBS PRO (Banger Pass).",
+    "packs": {
+      "snes": {
+        "name": "Retro SNES & RPG SoundFont Pack",
+        "desc": "Legendární 16bitové herní ocariny a dramatické boss varhany pro indie soundtracky."
+      },
+      "metal": {
+        "name": "Ultimate Metal & Djent Expansion",
+        "desc": "Extrémní 8strunný djent chug a ostré thrash harmoniky."
+      },
+      "ambient": {
+        "name": "Voxel Crystal Ambient Pack",
+        "desc": "Krystalické jeskynní zvonky a dlouhé prostorové plochy."
+      },
+      "drums": {
+        "name": "Lo-Fi Dusty Drum Pack",
+        "desc": "Teplá zaprášená bicí sada pro lo-fi a grunge smyčky."
+      }
+    },
+    "packPresets": {
+      "snesOcarina": "Klasická 16bitová herní ocarina",
+      "snesBossOrgan": "Dramatické 16bitové boss varhany",
+      "djentChug": "Podladěný 8strunný metalový chug",
+      "thrashLead": "Agresivní thrash metalové harmoniky",
+      "crystalCave": "Krystalický jeskynní ambientní pluck",
+      "lofiKit": "Zaprášená lo-fi bicí sada"
     }
   },
   "profile": {

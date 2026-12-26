@@ -4,9 +4,9 @@ import { MidiStatusBar } from './components/MidiStatusBar';
 import { readPatchFromCurrentUrl } from './core/viral/patchCard';
 import { FrankensoundView } from './features/frankensound/FrankensoundView';
 import { LearnView } from './features/learn/LearnView';
-import { SectionPlaceholder } from './features/placeholders/SectionPlaceholder';
 import { PlayView } from './features/play/PlayView';
 import { ProfileView } from './features/profile/ProfileView';
+import { SoundHubView } from './features/soundhub/SoundHubView';
 import { StudioView } from './features/studio/StudioView';
 import { ACCENT_THEMES, useProfileStore } from './store/useProfileStore';
 import { useStudioStore } from './store/useStudioStore';
@@ -44,8 +44,8 @@ export function App() {
         {activeSection === 'frankensound' && <FrankensoundView />}
         {activeSection === 'learn' && <LearnView />}
         {activeSection === 'studio' && <StudioView />}
+        {activeSection === 'soundhub' && <SoundHubView />}
         {activeSection === 'profile' && <ProfileView />}
-        {activeSection === 'soundhub' && <SectionPlaceholder sectionKey="soundhub" />}
       </main>
     </div>
   );
