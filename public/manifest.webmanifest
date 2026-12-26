@@ -1,0 +1,18 @@
+{
+  "name": "BORKK'S BANGER STUDIO",
+  "short_name": "BBS",
+  "description": "Modern hybrid music studio: 60+ sounds, Frankensound synth lab, 45 songs Learn mode, 16-track Clip Launcher & Banger Reels.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape-primary",
+  "background_color": "#07080c",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "/bbs-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

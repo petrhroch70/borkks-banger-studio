@@ -147,9 +147,9 @@
 - [x] `React.lazy` + `Suspense` v `App.tsx` a `manualChunks` ve `vite.config.ts` (`vendor-vexflow`, `vendor-tone`, `vendor-react`, `vendor-icons`) pro bleskový start PWA
 - [x] Ověření produkčního buildu s rozdělenými chunky a testy Vitest
 
-## Milník M13 — PWA offline podpora, virální metadata & GitHub Actions CI/CD
-- [ ] `public/manifest.webmanifest`, `public/sw.js` (pouze prod web, ne Tauri), PWA install prompt, OpenGraph/Twitter metadata v `index.html`
-- [ ] `.github/workflows/ci.yml`, `.github/workflows/build-windows.yml` (Tauri `.exe`/`.msi`), `public/_headers` pro Cloudflare Pages
+## Milník M13 — PWA offline podpora, virální metadata & GitHub Actions CI/CD (DOKONČENO)
+- [x] `public/manifest.webmanifest`, `public/sw.js` (pouze produkční web, nikdy Tauri), PWA install prompt v hlavičce, OpenGraph/Twitter metadata v `index.html`
+- [x] `.github/workflows/ci.yml`, `.github/workflows/build-windows.yml` (Tauri `.exe`/`.msi`), `public/_headers` pro Cloudflare Pages
 
 ## Milník M14 — Finální Release Audit (`v1.0.0-rc1`), dokumentace & Hardware Checklist
 - [ ] Audit i18n a odstranění debug `console.log`, sjednocení verzí (`1.0.0` v Tauri / `1.0.0-rc1` v `package.json`)

@@ -1,5 +1,6 @@
 import {
   Disc3,
+  Download,
   Film,
   FlaskConical,
   Gauge,
@@ -12,7 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore, type AppSectionId } from '../store/useStudioStore';
@@ -33,10 +34,25 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: 'profile', labelKey: 'nav.profile', icon: User },
 ];
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 export function Header() {
   const { t, i18n } = useTranslation();
   const [reelModalOpen, setReelModalOpen] = useState(false);
   const [calibModalOpen, setCalibModalOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
   const activeSection = useStudioStore((s) => s.activeSection);
   const setActiveSection = useStudioStore((s) => s.setActiveSection);
   const audioUnlocked = useStudioStore((s) => s.snapshot.audioUnlocked);
@@ -104,6 +120,19 @@ export function Header() {
         {/* Controls: Visualizer, Banger Reel, EN studio terms (CZ only), Virtual MIDI, Language, Audio Unlock */}
         <div className="flex items-center gap-1.5">
           <SpectrumVisualizer color={theme.hex} barCount={12} />
+
+          {installPrompt && (
+            <button
+              type="button"
+              onClick={() => {
+                void installPrompt.prompt().then(() => setInstallPrompt(null));
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">{t('header.installPwa')}</span>
+            </button>
+          )}
 
           <button
             type="button"

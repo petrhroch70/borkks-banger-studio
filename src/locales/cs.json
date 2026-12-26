@@ -13,7 +13,8 @@
     "virtualMidi": "Virtuální MIDI",
     "limiterActive": "Omezovač -1 dB",
     "enTerms": "EN studiové pojmy",
-    "coreLabel": "v1.0 (Fáze 1–4)"
+    "installPwa": "Instalovat aplikaci",
+    "coreLabel": "v1.0.0-rc1"
   },
   "notice": {
     "btTitle": "Tip pro nízkou latenci:",

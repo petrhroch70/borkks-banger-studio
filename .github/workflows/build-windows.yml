@@ -1,0 +1,61 @@
+name: Build Windows Desktop Installer (Tauri v2)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run TypeScript check & Vitest suite
+        run: |
+          npx tsc --noEmit
+          npm test
+
+      - name: Check Rust crate
+        run: cargo check --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Tauri Windows .exe & .msi
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "BORKK'S BANGER STUDIO v__VERSION__"
+          releaseBody: 'Automated Windows NSIS (.exe) & MSI installer build via Tauri v2.'
+          releaseDraft: true
+          prerelease: true
+
+      - name: Upload Windows installers as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: borkks-banger-studio-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi

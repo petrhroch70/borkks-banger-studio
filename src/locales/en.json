@@ -13,7 +13,8 @@
     "virtualMidi": "Virtual MIDI",
     "limiterActive": "Limiter -1 dB",
     "enTerms": "EN studio terms",
-    "coreLabel": "v1.0 (Phases 1–4)"
+    "installPwa": "Install App",
+    "coreLabel": "v1.0.0-rc1"
   },
   "notice": {
     "btTitle": "Low-latency tip:",
