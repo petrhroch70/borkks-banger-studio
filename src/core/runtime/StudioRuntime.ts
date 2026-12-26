@@ -51,7 +51,11 @@ import type {
   MidiLogEntry,
   MidiNormalizedEvent,
 } from '../midi/types';
-import { StubPluginHostAdapter, type PluginHostAdapter } from '../plugins/PluginHostAdapter';
+import type { PluginDescriptor, PluginParameterInfo } from '../plugins/PluginHostAdapter';
+import {
+  HybridPluginHostAdapter,
+  type NativeScannedPluginInfo,
+} from '../plugins/WebPluginHost';
 import { SOUND_HUB_CATALOG } from '../storage/soundHubCatalog';
 import { createStorageAdapter, type StorageAdapter } from '../storage/StorageAdapter';
 
@@ -93,6 +97,16 @@ export interface StudioRuntimeSnapshot {
   savedStudioProjects: StudioProject[];
   installedPackIds: string[];
   autosaveAvailable: boolean;
+  scannedPlugins: NativeScannedPluginInfo[];
+  pluginScanDirs: string[];
+  activeInsertPlugins: Array<{
+    instanceId: string;
+    descriptorId: string;
+    name: string;
+    format: string;
+    bypassed: boolean;
+    params: PluginParameterInfo[];
+  }>;
 }
 
 /**
@@ -109,7 +123,7 @@ export class StudioRuntime {
   readonly virtualMidi: VirtualMidiAdapter;
   readonly storage: StorageAdapter;
   readonly featureGate: FeatureGate;
-  readonly pluginHost: PluginHostAdapter;
+  readonly pluginHost: HybridPluginHostAdapter;
   readonly micSampler: MicSampler;
   readonly studioEngine: StudioEngine;
 
@@ -130,6 +144,8 @@ export class StudioRuntime {
   private micChromaticActive = false;
   private savedStudioProjects: StudioProject[] = createDemoStudioProjects();
   private installedPackIds: string[] = [];
+  private scannedPlugins: NativeScannedPluginInfo[] = [];
+  private activeInsertPlugins: StudioRuntimeSnapshot['activeInsertPlugins'] = [];
   private autosaveDraft: { project: StudioProject; frankenPatch: FrankenPatch; savedAt: number } | null = null;
   private autosaveDirty = false;
   private autosaveTimer: ReturnType<typeof setInterval> | null = null;
@@ -144,7 +160,7 @@ export class StudioRuntime {
     this.virtualMidi = new VirtualMidiAdapter();
     this.storage = createStorageAdapter();
     this.featureGate = new FeatureGate();
-    this.pluginHost = new StubPluginHostAdapter();
+    this.pluginHost = new HybridPluginHostAdapter();
     this.micSampler = new MicSampler();
     this.studioEngine = new StudioEngine(this.savedStudioProjects[0]);
   }
@@ -180,6 +196,15 @@ export class StudioRuntime {
         }
       })
     );
+
+    this.pluginHost.setParameterChangeCallback((instanceId, descriptorId, params, bypassed) => {
+      this.audio.applyWam2InsertParams(descriptorId, params, bypassed);
+      this.activeInsertPlugins = this.activeInsertPlugins.map((slot) =>
+        slot.instanceId === instanceId ? { ...slot, params, bypassed } : slot
+      );
+      this.emitSnapshot();
+    });
+    this.scannedPlugins = await this.pluginHost.scanPlugins();
 
     await this.loadUserFrankenPatches();
     await this.loadLearnData();
@@ -297,6 +322,9 @@ export class StudioRuntime {
       savedStudioProjects: structuredClone(this.savedStudioProjects),
       installedPackIds: [...this.installedPackIds],
       autosaveAvailable: this.autosaveDraft !== null,
+      scannedPlugins: [...this.scannedPlugins],
+      pluginScanDirs: this.pluginHost.getCapabilities().scanDirectories,
+      activeInsertPlugins: structuredClone(this.activeInsertPlugins),
     };
   }
 
@@ -825,6 +853,68 @@ export class StudioRuntime {
     await this.awardXp(60, 'production', 'play');
     this.emitSnapshot();
     return true;
+  }
+
+  async scanHostPlugins(): Promise<NativeScannedPluginInfo[]> {
+    this.scannedPlugins = await this.pluginHost.scanPlugins();
+    this.emitSnapshot();
+    return this.scannedPlugins;
+  }
+
+  async addPluginScanFolder(folderPath: string): Promise<void> {
+    await this.pluginHost.addCustomFolder(folderPath);
+    this.scannedPlugins = await this.pluginHost.scanPlugins();
+    this.emitSnapshot();
+  }
+
+  registerExternalWam2(name: string, uri: string): PluginDescriptor {
+    const desc = this.pluginHost.registerExternalWam2Url(name, uri);
+    void this.scanHostPlugins();
+    return desc;
+  }
+
+  async loadHostPlugin(descriptorId: string): Promise<boolean> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    try {
+      const handle = await this.pluginHost.loadPlugin(descriptorId);
+      const params = await handle.getParameters();
+      this.activeInsertPlugins = [
+        ...this.activeInsertPlugins.filter((s) => s.descriptorId !== descriptorId),
+        {
+          instanceId: handle.instanceId,
+          descriptorId,
+          name: handle.descriptor.name,
+          format: handle.descriptor.format,
+          bypassed: false,
+          params,
+        },
+      ];
+      this.audio.applyWam2InsertParams(descriptorId, params, false);
+      this.emitSnapshot();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async unloadHostPlugin(instanceId: string): Promise<void> {
+    await this.pluginHost.unloadPlugin(instanceId);
+    this.activeInsertPlugins = this.activeInsertPlugins.filter((s) => s.instanceId !== instanceId);
+    this.emitSnapshot();
+  }
+
+  async setHostPluginParam(instanceId: string, paramId: string, value: number): Promise<void> {
+    const inst = this.pluginHost.getLoadedInstances().find((h) => h.instanceId === instanceId);
+    if (inst) {
+      await inst.setParameter(paramId, value);
+    }
+  }
+
+  async setHostPluginBypass(instanceId: string, bypassed: boolean): Promise<void> {
+    const inst = this.pluginHost.getLoadedInstances().find((h) => h.instanceId === instanceId);
+    if (inst) {
+      await inst.setBypass(bypassed);
+    }
   }
 
   async restoreAutosaveDraft(): Promise<void> {

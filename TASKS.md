@@ -131,10 +131,10 @@
 - [x] Vektorová ikona `public/bbs-icon.svg` + validní binární ikony `src-tauri/icons/32x32.png`, `128x128.png`, `icon.png`, `icon.ico`
 - [x] `ModuleErrorBoundary` kolem všech 6 sekcí + tichý 30s Autosave s lištou obnovy
 
-## Milník M10 — Fáze 5: Nativní Windows VST3/CLAP Bridge (Rust) & WAM2 Plugin Engine
-- [ ] `src-tauri/src/vst_bridge/` (`scanner.rs` s PE x64/x86 validací a `moduleinfo.json`, `host.rs` s Tauri IPC příkazy)
-- [ ] `WebPluginHost.ts` — 5 reálně hrajících vkládatelných WAM2 efektů + Tauri VST3/CLAP backend
-- [ ] Plugin Slot UI v `SOUND HUB` i v mixeru `STUDIO` + unit testy
+## Milník M10 — Fáze 5: Nativní Windows VST3/CLAP Bridge (Rust) & WAM2 Plugin Engine (DOKONČENO)
+- [x] `src-tauri/src/vst_bridge/` (`scanner.rs` s PE x64/x86 validací a `moduleinfo.json`, `host.rs` s Tauri IPC příkazy)
+- [x] `WebPluginHost.ts` — 5 reálně hrajících vkládatelných WAM2 efektů (přes `AudioEngine` před `Tone.Limiter(-1)`) + Tauri VST3/CLAP backend
+- [x] Plugin Slot UI v `SOUND HUB` i v mixeru `STUDIO` + unit test `pluginHost.test.ts`
 
 ## Milník M11 — BBS PRO vrstva: 16 stop, Stems Export (.ZIP), PRO Banger Reels & Licence
 - [ ] Přepínání 8 (Free) / 16 (PRO) stop ve Studiu + Launchpad Banka A/B

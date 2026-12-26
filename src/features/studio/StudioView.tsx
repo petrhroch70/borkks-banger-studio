@@ -39,6 +39,7 @@ export function StudioView() {
   const toggleStudioClipLaunch = useStudioStore((s) => s.toggleStudioClipLaunch);
   const launchStudioScene = useStudioStore((s) => s.launchStudioScene);
   const updateStudioTrack = useStudioStore((s) => s.updateStudioTrack);
+  const loadHostPlugin = useStudioStore((s) => s.loadHostPlugin);
   const loadStudioProject = useStudioStore((s) => s.loadStudioProject);
   const createNewStudioProject = useStudioStore((s) => s.createNewStudioProject);
   const saveCurrentStudioProject = useStudioStore((s) => s.saveCurrentStudioProject);
@@ -323,6 +324,23 @@ export function StudioView() {
                     {midiInputs.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={track.insertPluginId ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value || null;
+                      updateStudioTrack(track.index, { insertPluginId: val });
+                      if (val) void loadHostPlugin(val);
+                    }}
+                    className="w-full rounded bg-zinc-900 px-1 py-0.5 text-[9px] text-fuchsia-300"
+                  >
+                    <option value="">{t('studio.noInsertPlugin')}</option>
+                    {snap.scannedPlugins.map((pl) => (
+                      <option key={pl.id} value={pl.id}>
+                        FX: {pl.name}
                       </option>
                     ))}
                   </select>

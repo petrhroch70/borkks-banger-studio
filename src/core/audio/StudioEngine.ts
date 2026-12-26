@@ -31,6 +31,7 @@ export interface StudioTrack {
   colorHex: string;
   launchpadColor: number; // Novation palette index
   midiDeviceId: string; // 'all' or specific deviceId for Multi-MIDI
+  insertPluginId?: string | null; // Optional WAM2 / VST3 insert slot
   activeClipIndex: number | null; // 0..3 or null
   clips: [StudioClip, StudioClip, StudioClip, StudioClip];
 }

@@ -107,6 +107,13 @@ interface StudioStoreState {
   loadSoundFont: (fileName: string, buffer: ArrayBuffer) => Promise<{ bankName: string; isValidSf2: boolean }>;
   restoreAutosaveDraft: () => Promise<void>;
   dismissAutosaveDraft: () => Promise<void>;
+  scanHostPlugins: () => Promise<void>;
+  addPluginScanFolder: (folderPath: string) => Promise<void>;
+  registerExternalWam2: (name: string, uri: string) => void;
+  loadHostPlugin: (descriptorId: string) => Promise<boolean>;
+  unloadHostPlugin: (instanceId: string) => Promise<void>;
+  setHostPluginParam: (instanceId: string, paramId: string, value: number) => Promise<void>;
+  setHostPluginBypass: (instanceId: string, bypassed: boolean) => Promise<void>;
   unlockAudio: () => Promise<void>;
   setVirtualMidiEnabled: (enabled: boolean) => void;
   setVirtualOctave: (octave: number) => void;
@@ -300,6 +307,19 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   loadSoundFont: (fileName, buffer) => getStudioRuntime().loadSoundFont(fileName, buffer),
   restoreAutosaveDraft: () => getStudioRuntime().restoreAutosaveDraft(),
   dismissAutosaveDraft: () => getStudioRuntime().dismissAutosaveDraft(),
+  scanHostPlugins: async () => {
+    await getStudioRuntime().scanHostPlugins();
+  },
+  addPluginScanFolder: (p) => getStudioRuntime().addPluginScanFolder(p),
+  registerExternalWam2: (name, uri) => {
+    getStudioRuntime().registerExternalWam2(name, uri);
+  },
+  loadHostPlugin: (id) => getStudioRuntime().loadHostPlugin(id),
+  unloadHostPlugin: (id) => getStudioRuntime().unloadHostPlugin(id),
+  setHostPluginParam: (instId, paramId, val) =>
+    getStudioRuntime().setHostPluginParam(instId, paramId, val),
+  setHostPluginBypass: (instId, bypassed) =>
+    getStudioRuntime().setHostPluginBypass(instId, bypassed),
 
   unlockAudio: async () => {
     await getStudioRuntime().unlockAudio();

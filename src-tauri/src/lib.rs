@@ -1,6 +1,12 @@
+mod vst_bridge;
+
 use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
+use vst_bridge::host::{
+    vst_add_custom_folder, vst_get_slots, vst_load_plugin, vst_scan_plugins, vst_set_parameter,
+    vst_unload_plugin, VstHostState,
+};
 
 fn sanitize_segment(input: &str) -> String {
     input
@@ -124,6 +130,7 @@ fn bbs_save_binary_file(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(VstHostState::default())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
@@ -132,7 +139,13 @@ pub fn run() {
             bbs_storage_set,
             bbs_storage_remove,
             bbs_storage_list,
-            bbs_save_binary_file
+            bbs_save_binary_file,
+            vst_scan_plugins,
+            vst_add_custom_folder,
+            vst_get_slots,
+            vst_load_plugin,
+            vst_unload_plugin,
+            vst_set_parameter
         ])
         .run(tauri::generate_context!())
         .expect("error while running BORKK'S BANGER STUDIO");

@@ -134,6 +134,10 @@ export class AudioEngine {
   readonly soundFonts: BasicSoundFontLoader;
 
   private masterGain: Tone.Gain | null = null;
+  private insertDistortion: Tone.Distortion | null = null;
+  private insertChorus: Tone.Chorus | null = null;
+  private insertCrusher: Tone.BitCrusher | null = null;
+  private insertAutoWah: Tone.AutoWah | null = null;
   private masterLimiter: Tone.Limiter | null = null;
   private spectrumAnalyser: Tone.Analyser | null = null;
   private waveformAnalyser: Tone.Analyser | null = null;
@@ -366,6 +370,49 @@ export class AudioEngine {
     this.ensureGraph();
     const freq = midiToFrequency(midiNote);
     this.auxSynth?.triggerAttackRelease(freq, Math.max(0.05, durationSec), Tone.now(), velocity);
+  }
+
+  /** Apply live WAM2 insert plugin DSP parameters before Tone.Limiter(-1). */
+  applyWam2InsertParams(
+    descriptorId: string,
+    params: ReadonlyArray<{ id: string; value: number }>,
+    bypassed: boolean
+  ): void {
+    if (!this.unlocked) return;
+    this.ensureGraph();
+    const get = (k: string, def = 0.5) => params.find((p) => p.id === k)?.value ?? def;
+    const wet = bypassed ? 0 : get('mix', 0.65);
+
+    switch (descriptorId) {
+      case 'wam2-metal-amp':
+      case 'wam2-tape-sat':
+        if (this.insertDistortion) {
+          const drv = descriptorId === 'wam2-metal-amp' ? get('gain', 0.68) : get('drive', 0.42);
+          this.insertDistortion.distortion = 0.1 + drv * 0.9;
+          this.insertDistortion.wet.rampTo(wet, 0.02);
+        }
+        break;
+      case 'wam2-dim-chorus':
+        if (this.insertChorus) {
+          this.insertChorus.frequency.value = 0.4 + get('rate', 0.35) * 4.5;
+          this.insertChorus.depth = get('depth', 0.65);
+          this.insertChorus.wet.rampTo(wet, 0.02);
+        }
+        break;
+      case 'wam2-bit-shred':
+        if (this.insertCrusher) {
+          this.insertCrusher.bits.value = Math.max(3, Math.round(16 - get('bits', 0.5) * 12));
+          this.insertCrusher.wet.rampTo(wet, 0.02);
+        }
+        break;
+      case 'wam2-auto-wah':
+        if (this.insertAutoWah) {
+          this.insertAutoWah.sensitivity = -30 + get('sensitivity', 0.62) * 30;
+          this.insertAutoWah.Q.value = 1 + get('resonance', 0.58) * 6;
+          this.insertAutoWah.wet.rampTo(wet, 0.02);
+        }
+        break;
+    }
   }
 
   /** Expose master audio stream (post-limiter) for Banger Reels video capture and WAV recording. */
@@ -640,6 +687,10 @@ export class AudioEngine {
     this.drumBank?.dispose();
     this.presetFilter?.dispose();
     this.fxRack?.dispose();
+    this.insertDistortion?.dispose();
+    this.insertChorus?.dispose();
+    this.insertCrusher?.dispose();
+    this.insertAutoWah?.dispose();
     this.masterGain?.dispose();
     this.spectrumAnalyser?.dispose();
     this.waveformAnalyser?.dispose();
@@ -656,6 +707,10 @@ export class AudioEngine {
     this.drumBank = null;
     this.presetFilter = null;
     this.fxRack = null;
+    this.insertDistortion = null;
+    this.insertChorus = null;
+    this.insertCrusher = null;
+    this.insertAutoWah = null;
     this.masterGain = null;
     this.spectrumAnalyser = null;
     this.waveformAnalyser = null;
@@ -680,7 +735,19 @@ export class AudioEngine {
       this.masterLimiter.connect(this.mediaStreamDest);
     }
 
-    this.masterGain = new Tone.Gain(this.masterVolume).connect(this.masterLimiter);
+    this.insertAutoWah = new Tone.AutoWah({ baseFrequency: 180, octaves: 4, sensitivity: -12, wet: 0 }).connect(
+      this.masterLimiter
+    );
+    this.insertCrusher = new Tone.BitCrusher(8).connect(this.insertAutoWah);
+    this.insertCrusher.wet.value = 0;
+    this.insertChorus = new Tone.Chorus({ frequency: 1.8, depth: 0.6, wet: 0 })
+      .start()
+      .connect(this.insertCrusher);
+    this.insertDistortion = new Tone.Distortion({ distortion: 0.5, oversample: '2x', wet: 0 }).connect(
+      this.insertChorus
+    );
+
+    this.masterGain = new Tone.Gain(this.masterVolume).connect(this.insertDistortion);
     this.fxRack = new FxRack();
     this.fxRack.output.connect(this.masterGain);
 

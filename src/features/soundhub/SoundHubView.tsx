@@ -3,18 +3,18 @@ import {
   Cpu,
   Download,
   FileAudio,
+  FolderPlus,
   Package,
   Plug,
+  RefreshCw,
   ShieldCheck,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  INITIAL_WEB_PLUGIN_SLOTS,
-  SOUND_HUB_CATALOG,
-  type WebPluginSlot,
-} from '../../core/storage/soundHubCatalog';
+import { SOUND_HUB_CATALOG } from '../../core/storage/soundHubCatalog';
+import { isTauriEnv } from '../../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore } from '../../store/useStudioStore';
 
@@ -22,7 +22,9 @@ export function SoundHubView() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'packs' | 'import' | 'plugins'>('packs');
   const [importStatus, setImportStatus] = useState<string | null>(null);
-  const [webPlugins, setWebPlugins] = useState<WebPluginSlot[]>([...INITIAL_WEB_PLUGIN_SLOTS]);
+  const [customFolder, setCustomFolder] = useState('');
+  const [extWamName, setExtWamName] = useState('');
+  const [extWamUrl, setExtWamUrl] = useState('');
 
   const snap = useStudioStore((s) => s.snapshot);
   const devUnlockAll = useStudioStore((s) => s.devUnlockAll);
@@ -32,6 +34,13 @@ export function SoundHubView() {
   const setActiveSection = useStudioStore((s) => s.setActiveSection);
   const loadMicSampleFile = useStudioStore((s) => s.loadMicSampleFile);
   const enableMicChromaticMode = useStudioStore((s) => s.enableMicChromaticMode);
+  const scanHostPlugins = useStudioStore((s) => s.scanHostPlugins);
+  const addPluginScanFolder = useStudioStore((s) => s.addPluginScanFolder);
+  const registerExternalWam2 = useStudioStore((s) => s.registerExternalWam2);
+  const loadHostPlugin = useStudioStore((s) => s.loadHostPlugin);
+  const unloadHostPlugin = useStudioStore((s) => s.unloadHostPlugin);
+  const setHostPluginParam = useStudioStore((s) => s.setHostPluginParam);
+  const setHostPluginBypass = useStudioStore((s) => s.setHostPluginBypass);
 
   const activeProfile = useProfileStore(
     (s) => s.profiles.find((p) => p.id === s.activeProfileId) ?? s.profiles[0]!
@@ -241,82 +250,209 @@ export function SoundHubView() {
         </div>
       )}
 
-      {/* TAB 3: WAM2 Web Plugins & Native Windows VST3/CLAP PRO Bridge */}
+      {/* TAB 3: Real WAM2 Insert Engine & Native Windows VST3/CLAP PRO Bridge */}
       {tab === 'plugins' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* WAM2 Slots */}
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4">
-            <h3 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-zinc-100">
-              <Plug className={`h-4 w-4 ${theme.textClass}`} />
-              <span>{t('soundhub.wam2Title')}</span>
-            </h3>
-            <div className="space-y-2.5">
-              {webPlugins.map((slot) => (
-                <div
-                  key={slot.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-zinc-100">{slot.name}</div>
-                    <div className="text-[10px] text-zinc-500">
-                      {slot.vendor} • {slot.format}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Left: Built-in WAM2 Insert FX & Active Slots */}
+          <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-zinc-100">
+                <Plug className={`h-4 w-4 ${theme.textClass}`} />
+                <span>{t('soundhub.wam2Title')}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => void scanHostPlugins()}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-[11px] font-bold text-zinc-200 hover:border-cyan-400"
+              >
+                <RefreshCw className="h-3 w-3 text-cyan-400" />
+                <span>{t('soundhub.scanPlugins')}</span>
+              </button>
+            </div>
+
+            {/* Available WAM2 / Scanned Catalog */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {snap.scannedPlugins.map((plugin) => {
+                const loadedSlot = snap.activeInsertPlugins.find(
+                  (s) => s.descriptorId === plugin.id
+                );
+                return (
+                  <div
+                    key={plugin.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 p-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-100">{plugin.name}</div>
+                      <div className="text-[10px] text-zinc-500">
+                        {plugin.format.toUpperCase()} • {plugin.vendor}
+                        {plugin.arch ? ` • ${plugin.arch}` : ''}
+                      </div>
+                    </div>
+                    {loadedSlot ? (
+                      <button
+                        type="button"
+                        onClick={() => void unloadHostPlugin(loadedSlot.instanceId)}
+                        className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[10px] font-black text-rose-200"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={plugin.compatible === false}
+                        onClick={() => void loadHostPlugin(plugin.id)}
+                        className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase disabled:opacity-35 ${theme.buttonClass}`}
+                      >
+                        {t('soundhub.loadPlugin')}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Active Insert Slots with Live Parameters */}
+            {snap.activeInsertPlugins.length > 0 && (
+              <div className="space-y-2 border-t border-zinc-800 pt-3">
+                <div className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                  {t('soundhub.activeSlots')} ({snap.activeInsertPlugins.length})
+                </div>
+                {snap.activeInsertPlugins.map((slot) => (
+                  <div
+                    key={slot.instanceId}
+                    className="space-y-2 rounded-xl border border-cyan-500/30 bg-zinc-950/90 p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-zinc-100">{slot.name}</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void setHostPluginBypass(slot.instanceId, !slot.bypassed)}
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            slot.bypassed
+                              ? 'bg-zinc-800 text-zinc-500'
+                              : 'bg-emerald-500/20 text-emerald-300'
+                          }`}
+                        >
+                          {slot.bypassed ? t('play.off') : t('play.on')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void unloadHostPlugin(slot.instanceId)}
+                          className="rounded bg-zinc-900 p-1 text-zinc-400 hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {slot.params.map((p) => (
+                        <label
+                          key={p.id}
+                          className="flex items-center gap-1.5 text-[11px] text-zinc-400"
+                        >
+                          <span>{p.name}</span>
+                          <input
+                            type="range"
+                            min={p.min}
+                            max={p.max}
+                            step={0.02}
+                            value={p.value}
+                            onChange={(e) =>
+                              void setHostPluginParam(
+                                slot.instanceId,
+                                p.id,
+                                Number(e.target.value)
+                              )
+                            }
+                            className="w-20 accent-cyan-400"
+                          />
+                          <span className="font-mono text-[10px] text-zinc-200">
+                            {Math.round(p.value * 100)}%
+                          </span>
+                        </label>
+                      ))}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={slot.mix}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setWebPlugins((list) =>
-                          list.map((it) => (it.id === slot.id ? { ...it, mix: val } : it))
-                        );
-                      }}
-                      className="w-20 accent-cyan-400"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setWebPlugins((list) =>
-                          list.map((it) =>
-                            it.id === slot.id ? { ...it, enabled: !it.enabled } : it
-                          )
-                        )
-                      }
-                      className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase ${
-                        slot.enabled
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-zinc-800 text-zinc-400'
-                      }`}
-                    >
-                      {slot.enabled ? t('play.on') : t('play.off')}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
+
+            {/* External WAM2 URL Registration */}
+            <div className="flex flex-wrap gap-2 border-t border-zinc-800 pt-3">
+              <input
+                type="text"
+                value={extWamName}
+                onChange={(e) => setExtWamName(e.target.value)}
+                placeholder={t('soundhub.wamNamePlaceholder')}
+                className="w-36 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+              />
+              <input
+                type="url"
+                value={extWamUrl}
+                onChange={(e) => setExtWamUrl(e.target.value)}
+                placeholder="https://.../index.js"
+                className="min-w-[160px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!extWamUrl.trim()) return;
+                  registerExternalWam2(extWamName, extWamUrl);
+                  setExtWamName('');
+                  setExtWamUrl('');
+                }}
+                className="rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
+              >
+                + WAM2 URL
+              </button>
             </div>
           </section>
 
-          {/* Native Windows VST3 / CLAP Host (Phase 5 PRO Desktop) */}
-          <section className="rounded-2xl border border-amber-500/35 bg-gradient-to-br from-amber-950/25 via-zinc-900 to-zinc-950 p-4">
+          {/* Right: Native Windows VST3 / CLAP Rust Bridge */}
+          <section className="space-y-3 rounded-2xl border border-amber-500/35 bg-gradient-to-br from-amber-950/25 via-zinc-900 to-zinc-950 p-4 lg:col-span-5">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200">
                 <Cpu className="h-4 w-4 text-amber-400" />
                 <span>{t('soundhub.vstTitle')}</span>
               </h3>
               <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-zinc-950">
-                BBS PRO
+                {isTauriEnv() ? 'TAURI DESKTOP' : 'BBS PRO'}
               </span>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-300">{t('soundhub.vstDesc')}</p>
-            <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] text-zinc-400">
-              <div>C:\Program Files\VSTplugins</div>
-              <div>C:\Program Files\Common Files\VST3</div>
+            <p className="text-xs leading-relaxed text-zinc-300">{t('soundhub.vstDesc')}</p>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 font-mono text-[10px] text-zinc-400">
+              {snap.pluginScanDirs.map((dir) => (
+                <div key={dir} className="truncate">
+                  {dir}
+                </div>
+              ))}
             </div>
-            <div className="mt-3 flex items-center gap-2 text-xs text-emerald-300">
+
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={customFolder}
+                onChange={(e) => setCustomFolder(e.target.value)}
+                placeholder="D:\AudioPlugins\VST3"
+                className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!customFolder.trim()) return;
+                  void addPluginScanFolder(customFolder);
+                  setCustomFolder('');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-black text-zinc-950 hover:bg-amber-300"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+                <span>{t('soundhub.addFolder')}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-emerald-300">
               <ShieldCheck className="h-4 w-4" />
               <span>{devUnlockAll ? t('profile.devUnlocked') : t('soundhub.vstProHint')}</span>
             </div>
