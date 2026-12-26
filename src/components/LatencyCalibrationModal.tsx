@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, Gauge, Play, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore } from '../store/useStudioStore';
@@ -74,6 +75,15 @@ export function LatencyCalibrationModal({ open, onClose }: LatencyCalibrationMod
     return stopTest;
   }, [open, stopTest]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleStart = async () => {
@@ -112,9 +122,14 @@ export function LatencyCalibrationModal({ open, onClose }: LatencyCalibrationMod
 
   const savedOffset = activeProfile.latencyOffsetMs ?? 0;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl">
+  const modalContent = (
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+    >
+      <div className="my-auto max-h-[92vh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-base font-black text-white">
             <Gauge className={`h-4 w-4 ${theme.textClass}`} />
@@ -199,4 +214,6 @@ export function LatencyCalibrationModal({ open, onClose }: LatencyCalibrationMod
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

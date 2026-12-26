@@ -70,7 +70,8 @@ export function Header() {
   const currentLang = i18n.language.startsWith('en') ? 'en' : 'cs';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-800/90 bg-zinc-950/95 backdrop-blur-md">
+    <>
+      <header className="sticky top-0 z-30 border-b border-zinc-800/90 bg-zinc-950/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2">
         {/* Brand */}
         <div className="flex items-center gap-2.5">
@@ -220,8 +221,9 @@ export function Header() {
           </button>
         </div>
       </div>
+      </header>
       <BangerReelModal open={reelModalOpen} onClose={() => setReelModalOpen(false)} />
       <LatencyCalibrationModal open={calibModalOpen} onClose={() => setCalibModalOpen(false)} />
-    </header>
+    </>
   );
 }

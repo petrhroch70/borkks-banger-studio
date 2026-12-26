@@ -1,5 +1,6 @@
 import { Circle, Download, Film, Square, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   BangerReelRecorder,
@@ -98,6 +99,15 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
     getSpectrumLevels,
   ]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleToggleRec = async () => {
@@ -137,16 +147,21 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="flex w-full max-w-2xl flex-col gap-4 rounded-2xl border border-zinc-700 bg-zinc-900 p-4 shadow-2xl sm:flex-row">
+  const modalContent = (
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+    >
+      <div className="my-auto flex max-h-[92vh] w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-900 p-4 shadow-2xl sm:flex-row">
         {/* Vertical 9:16 Live Preview Canvas */}
-        <div className="mx-auto w-[225px] shrink-0">
+        <div className="mx-auto flex shrink-0 items-center justify-center">
           <canvas
             ref={canvasRef}
             width={canvasWidth}
             height={canvasHeight}
-            className="aspect-[9/16] w-full rounded-xl border border-zinc-700 bg-zinc-950 shadow-lg"
+            className="aspect-[9/16] max-h-[62vh] w-[225px] max-w-full rounded-xl border border-zinc-700 bg-zinc-950 object-contain shadow-lg"
           />
         </div>
 
@@ -266,4 +281,6 @@ export function BangerReelModal({ open, onClose }: BangerReelModalProps) {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
