@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { Header } from './components/Header';
 import { MidiStatusBar } from './components/MidiStatusBar';
+import { readPatchFromCurrentUrl } from './core/viral/patchCard';
+import { FrankensoundView } from './features/frankensound/FrankensoundView';
 import { SectionPlaceholder } from './features/placeholders/SectionPlaceholder';
 import { PlayView } from './features/play/PlayView';
 import { ProfileView } from './features/profile/ProfileView';
@@ -9,10 +11,18 @@ import { useStudioStore } from './store/useStudioStore';
 export function App() {
   const activeSection = useStudioStore((s) => s.activeSection);
   const initRuntime = useStudioStore((s) => s.initRuntime);
+  const loadFrankenPatch = useStudioStore((s) => s.loadFrankenPatch);
+  const setActiveSection = useStudioStore((s) => s.setActiveSection);
 
   useEffect(() => {
-    void initRuntime();
-  }, [initRuntime]);
+    void initRuntime().then(() => {
+      const sharedPatch = readPatchFromCurrentUrl();
+      if (sharedPatch) {
+        loadFrankenPatch(sharedPatch, true);
+        setActiveSection('frankensound');
+      }
+    });
+  }, [initRuntime, loadFrankenPatch, setActiveSection]);
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
@@ -20,8 +30,8 @@ export function App() {
       <MidiStatusBar />
       <main className="flex-1">
         {activeSection === 'play' && <PlayView />}
+        {activeSection === 'frankensound' && <FrankensoundView />}
         {activeSection === 'profile' && <ProfileView />}
-        {activeSection === 'frankensound' && <SectionPlaceholder sectionKey="frankensound" />}
         {activeSection === 'learn' && <SectionPlaceholder sectionKey="learn" />}
         {activeSection === 'studio' && <SectionPlaceholder sectionKey="studio" />}
         {activeSection === 'soundhub' && <SectionPlaceholder sectionKey="soundhub" />}

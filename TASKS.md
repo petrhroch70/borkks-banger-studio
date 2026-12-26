@@ -80,11 +80,11 @@
 - [x] Persistence vlastních patchů (`My Sounds`) přes `StorageAdapter` a okamžitá dostupnost v `PLAY` i `STUDIO`
 - [x] MIDI Learn pro hlavní knoby + Launchpad Mini [MK3] RGB fadery přes SysEx `01h`
 
-## Milník M2 — FRANKENSOUND UI, osciloskop a virální Patch Karty
-- [ ] 5 vizuálně odlišených šasi v `src/features/frankensound/`
-- [ ] 60 FPS Canvas Živý Osciloskop + Spektrální analyzér napojený na `AudioEngine`
-- [ ] Ovládací lišta, `ZAP IT!` s bleskovým efektem, Sound Lab Tips a vestavěná mini-klaviatura
-- [ ] Virální Patch Karty (`src/core/viral/patchCard.ts`): Base64 `?patch=...` URL + PNG sběratelská karta
+## Milník M2 — FRANKENSOUND UI, osciloskop a virální Patch Karty (DOKONČENO)
+- [x] 5 vizuálně odlišených šasi v `src/features/frankensound/` (`MUG-61`, `POLY-84`, `IRON-FX`, `CHIP-8`, `STITCH`)
+- [x] 60 FPS Canvas Živý Osciloskop + Spektrální analyzér napojený na `AudioEngine`
+- [x] Ovládací lišta, `ZAP IT!` s bleskovým efektem, Sound Lab Tips a vestavěná mini-klaviatura
+- [x] Virální Patch Karty (`src/core/viral/patchCard.ts`): Base64 `?patch=...` URL + PNG sběratelská karta
 
 ## Milník M3 — Režim LEARN: 60 FPS padání not, VexFlow a 45 skladeb
 - [ ] 45 originálních startovních skladeb v `src/assets/songs/` (5 kolekcí, 5 obtížností, L/R ruce, sekce)
