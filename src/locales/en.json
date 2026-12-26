@@ -1,0 +1,227 @@
+{
+  "nav": {
+    "play": "PLAY",
+    "frankensound": "FRANKENSOUND",
+    "learn": "LEARN",
+    "studio": "STUDIO",
+    "soundhub": "SOUND HUB",
+    "profile": "PROFILE"
+  },
+  "header": {
+    "enableAudio": "Enable Audio",
+    "audioReady": "Audio Active",
+    "virtualMidi": "Virtual MIDI",
+    "limiterActive": "Limiter -1 dB",
+    "enTerms": "EN studio terms",
+    "coreLabel": "Core v0.2 (1B)"
+  },
+  "notice": {
+    "btTitle": "Low-latency tip:",
+    "btText": "For real-time playing we recommend wired headphones or speakers. Bluetooth headphones often add noticeable audio delay.",
+    "btDismiss": "Got it, don't show again"
+  },
+  "midiBar": {
+    "connectedDevices": "MIDI Devices",
+    "noHardware": "No physical MIDI controller — play via Virtual MIDI or plug in USB MIDI",
+    "webMidiUnsupported": "Web MIDI API not supported in this browser (Virtual MIDI active)",
+    "octave": "Octave",
+    "octaveDown": "Octave down",
+    "octaveUp": "Octave up"
+  },
+  "genres": {
+    "all": "All",
+    "Game OST": "Game OST",
+    "Metal": "Metal",
+    "Nu-Metal": "Nu-Metal",
+    "Grunge": "Grunge",
+    "Rock": "Rock",
+    "Punk": "Punk",
+    "Ambient": "Ambient",
+    "Classic": "Classic"
+  },
+  "play": {
+    "presetsTitle": "Sound Bank",
+    "presetsCount": "{{count}} sounds",
+    "searchPlaceholder": "Search sound...",
+    "noResults": "No sounds match your filter.",
+    "fxTitle": "Live FX Rack",
+    "fxHint": "Drag knob up/down (double-click = reset)",
+    "fxTitleEn": "Live FX Rack",
+    "midiLearn": "MIDI Learn",
+    "midiLearnEn": "MIDI Learn",
+    "midiLearning": "Waiting for CC...",
+    "clearMap": "Clear mapping",
+    "on": "On",
+    "off": "Off",
+    "keyboardTitle": "Keyboard",
+    "keyboardHint": "Click keys or play with PC keyboard (Z–M, Q–P, Space = Sustain, [ / ] = Octave)",
+    "rangeLabel": "Range",
+    "ranges": {
+      "61": "61 Keys (C2–C7)",
+      "3oct": "3 Octaves (C3–C6)",
+      "2oct": "2 Octaves XL (C3–C5)"
+    },
+    "scaleLabel": "Scale",
+    "scales": {
+      "none": "Off",
+      "eMinor": "E Minor",
+      "dMinor": "D Minor",
+      "aPentatonic": "A Pentatonic",
+      "cMajor": "C Major"
+    },
+    "chordLabel": "Chord",
+    "chordEmpty": "—",
+    "padsTitle": "Quick Pads (Drums / Launchpad)",
+    "jamTitle": "Jam Companion",
+    "jamPlay": "Start Loop",
+    "jamStop": "Stop",
+    "monitorTitle": "Live MIDI Monitor",
+    "monitorShow": "Show monitor",
+    "monitorHide": "Hide monitor",
+    "monitorClear": "Clear",
+    "monitorEmpty": "No MIDI messages yet. Press a key, pad, or move a controller.",
+    "masterVolume": "Volume",
+    "pitchBend": "Pitch Bend",
+    "pitchBendEn": "Pitch Bend",
+    "modWheel": "Mod Wheel",
+    "modWheelEn": "Mod Wheel",
+    "sustain": "Sustain",
+    "sustainEn": "Sustain",
+    "fxModules": {
+      "filter": {
+        "name": "Filter",
+        "nameEn": "Filter",
+        "primary": "Cutoff",
+        "primaryEn": "Cutoff",
+        "secondary": "Resonance",
+        "secondaryEn": "Resonance"
+      },
+      "drive": {
+        "name": "Drive / Fuzz",
+        "nameEn": "Drive / Fuzz",
+        "primary": "Drive",
+        "primaryEn": "Drive",
+        "secondary": "Mix",
+        "secondaryEn": "Mix"
+      },
+      "delay": {
+        "name": "Stereo Delay",
+        "nameEn": "Stereo Delay",
+        "primary": "Mix",
+        "primaryEn": "Mix",
+        "secondary": "Feedback",
+        "secondaryEn": "Feedback"
+      },
+      "reverb": {
+        "name": "Space Reverb",
+        "nameEn": "Space Reverb",
+        "primary": "Mix",
+        "primaryEn": "Mix",
+        "secondary": "Size",
+        "secondaryEn": "Size"
+      }
+    }
+  },
+  "presetSubs": {
+    "grand-piano": "Full acoustic concert grand piano",
+    "voxel-felt-piano": "Soft felt keys — blocky world vibe",
+    "haunted-music-box": "Eerie metallic haunted music box",
+    "creepy-toy-piano": "Detuned horror toy piano",
+    "rhodes-e-piano": "Warm classic electric piano",
+    "rock-organ": "Overdriven Hammond-style rock organ",
+    "gothic-pipe-organ": "Massive gothic cathedral pipe organ",
+    "heavy-power-chord": "Heavy distorted power chord guitar",
+    "drop-d-numetal-chug": "Down-tuned palm-muted metal chug",
+    "seattle-grunge-fuzz": "Gritty 90s Seattle grunge fuzz",
+    "clean-indie-grunge": "Clean guitar for quiet verses",
+    "punk-overdrive-lead": "Fast punchy punk overdrive lead",
+    "galloping-metal-bass": "Punchy metal pick bass",
+    "gritty-grunge-bass": "Raw distorted grunge bass",
+    "sub-808-bass": "Deep booming 808 sub bass",
+    "acid-reese-bass": "Aggressive detuned Reese bass",
+    "determination-square": "Crisp 8-bit chiptune square lead",
+    "boss-battle-lead": "Aggressive overdrive boss battle lead",
+    "snes-retro-brass": "Classic retro game brass",
+    "moog-fat-lead": "Fat analog mono-style lead",
+    "80s-saw-brass": "Wide 1980s analog saw brass",
+    "festival-supersaw": "Massive stadium festival supersaw",
+    "fm-bell-pluck": "Crystalline FM bell pluck",
+    "cyberpunk-arp": "Snappy futuristic arp synth",
+    "warm-ambient-pad": "Lush warm ambient background pad",
+    "dark-industrial-drone": "Dark metallic industrial drone",
+    "haunted-choir-pad": "Ethereal haunted choir pad",
+    "glitch-metallic-lead": "Metallic digital glitch lead",
+    "epic-boss-strings": "Dramatic orchestral boss strings",
+    "solo-cello": "Expressive solo cello",
+    "cinematic-brass": "Wide cinematic brass section",
+    "marimba-kalimba": "Woody percussive melodic pluck",
+    "classic-metal-kit": "Double-kick, punchy snare & cymbals",
+    "numetal-industrial-kit": "Sub-kick & metallic industrial percussion",
+    "grunge-hardrock-kit": "Wide raw room rock drum kit",
+    "fast-punk-kit": "Fast energetic punk drum kit",
+    "chiptune-8bit-kit": "Classic 8-bit retro game drum kit"
+  },
+  "jamLoops": {
+    "classic-metal": {
+      "name": "Classic Metal",
+      "desc": "Double-kick & fast E minor bass riff"
+    },
+    "numetal-groove": {
+      "name": "Nu-Metal Groove",
+      "desc": "Heavy syncopated groove with drop bass"
+    },
+    "grunge-riff": {
+      "name": "90s Grunge",
+      "desc": "Driving rock beat with gritty bass"
+    },
+    "fast-punk": {
+      "name": "Fast Punk",
+      "desc": "High-energy 175 BPM beat for fast solos"
+    },
+    "pixel-boss": {
+      "name": "Boss Battle",
+      "desc": "Fast 8-bit drums & dramatic bassline"
+    },
+    "ambient-voxel": {
+      "name": "Calm Ambient",
+      "desc": "Slow spacious backing for piano jams"
+    }
+  },
+  "profile": {
+    "title": "Profile & Motivation",
+    "activeProfile": "Active Profile",
+    "createProfile": "Add New Profile",
+    "namePlaceholder": "Player name...",
+    "add": "Create",
+    "accentColor": "Studio Accent Color",
+    "favoriteGenres": "Favorite Genres",
+    "licenseStatus": "License & Feature Access",
+    "devUnlocked": "Development mode — all features are unlocked",
+    "tierLabel": "Tier",
+    "storageBackend": "Storage"
+  },
+  "placeholders": {
+    "roadmapTag": "Scheduled for",
+    "backToPlay": "Back to PLAY Mode",
+    "frankensound": {
+      "phase": "Phase 2",
+      "title": "FRANKENSOUND — Sound Lab",
+      "desc": "5 switchable synth chassis (MUG-61, POLY-84, IRON-FX, CHIP-8, STITCH), live oscilloscope + spectrum analyzer, ZAP IT! mutator, and shareable Patch Cards."
+    },
+    "learn": {
+      "phase": "Phase 3",
+      "title": "LEARN — Falling Notes & MIDI Academy",
+      "desc": "60 FPS falling notes, Wait Mode, A–B Loop, staff notation, 45 starter songs, Drag & Drop .mid files, and hardware mastery missions."
+    },
+    "studio": {
+      "phase": "Phase 4",
+      "title": "STUDIO — 8-Track Clip Launcher & Mic Sampler",
+      "desc": "Color-coded 8-track grid mirrored 1:1 to Launchpad Mini [MK3], Multi-MIDI recording across all 3 controllers, Mic Sampler, .wav & 9:16 Banger Reels export."
+    },
+    "soundhub": {
+      "phase": "Phase 4 & 5",
+      "title": "SOUND HUB — Packs, SoundFont2 & Plugins",
+      "desc": "1-click CC0 sound packs, .sf2 SoundFont import, web WAM2 plugins, and native Windows VST3 / CLAP host bridge in PRO desktop."
+    }
+  }
+}

@@ -1,0 +1,391 @@
+import {
+  buildLaunchpadNoteOnLed,
+  buildLaunchpadRgbSysEx,
+  buildLaunchpadTextScrollSysEx,
+  getMidiProfileById,
+  resolveMidiProfile,
+  type LaunchpadLedBehavior,
+  type LaunchpadRgbColor,
+} from './profiles';
+import type {
+  MidiAdapter,
+  MidiDeviceInfo,
+  MidiLearnMapping,
+  MidiLogEntry,
+  MidiNormalizedEvent,
+  RawMidiMessage,
+} from './types';
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+
+export function midiNoteToName(note: number): string {
+  const octave = Math.floor(note / 12) - 1;
+  const pitch = NOTE_NAMES[((note % 12) + 12) % 12] ?? 'C';
+  return `${pitch}${octave}`;
+}
+
+function bytesToHex(data: Uint8Array): string {
+  return Array.from(data)
+    .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
+    .join(' ');
+}
+
+function summarizeEvent(event: MidiNormalizedEvent): string {
+  switch (event.type) {
+    case 'noteOn':
+      return `Note On ${midiNoteToName(event.note)} (${event.note}) vel=${event.rawVelocity}`;
+    case 'noteOff':
+      return `Note Off ${midiNoteToName(event.note)} (${event.note})`;
+    case 'cc':
+      return `CC${event.controller}${event.semantic ? ` [${event.semantic}]` : ''} = ${event.rawValue}`;
+    case 'pitchBend':
+      return `Pitch Bend ${event.value >= 0 ? '+' : ''}${event.value.toFixed(2)}`;
+    case 'programChange':
+      return `Program Change #${event.program}`;
+    case 'transport':
+      return `Transport ${event.command.toUpperCase()} (${event.pressed ? 'DOWN' : 'UP'})`;
+    case 'pad':
+      return `Pad [R${event.row + 1},C${event.col + 1}] #${event.note} ${event.pressed ? 'ON' : 'OFF'}`;
+    case 'sysex':
+      return `SysEx (${event.data.length} B)`;
+  }
+}
+
+export interface MidiLearnAppliedEvent {
+  mapping: MidiLearnMapping;
+  value: number; // 0..1
+  delta?: number;
+}
+
+/**
+ * Central Multi-MIDI Router:
+ * - Aggregates multiple MidiAdapter instances (Web MIDI + Virtual MIDI)
+ * - Runs hardware-specific profiles (Keystation 61 MK3 + Port 2, SMK-25 MINI, Launchpad Mini MK3 SysEx)
+ * - Routes Note On/Off, Velocity, Pitch Bend, CC, Transport, Pads
+ * - Provides MIDI Learn mapping (any CC -> target parameter)
+ * - Maintains a rolling live MIDI Monitor log
+ */
+export class MultiMidiRouter {
+  private adapters = new Map<string, MidiAdapter>();
+  private unsubscribers = new Map<string, Array<() => void>>();
+  private knownConnectedDevices = new Map<string, MidiDeviceInfo>();
+  private eventListeners = new Set<(event: MidiNormalizedEvent) => void>();
+  private deviceListeners = new Set<(devices: MidiDeviceInfo[]) => void>();
+  private logListeners = new Set<(entries: MidiLogEntry[]) => void>();
+  private learnListeners = new Set<(applied: MidiLearnAppliedEvent) => void>();
+  private learnStateListeners = new Set<
+    (state: { learningTargetId: string | null; mappings: MidiLearnMapping[] }) => void
+  >();
+
+  private logBuffer: MidiLogEntry[] = [];
+  private readonly maxLogEntries = 60;
+  private logCounter = 0;
+
+  private learningTarget: { targetId: string; label: string } | null = null;
+  private learnMappings = new Map<string, MidiLearnMapping>();
+  private welcomeBannerText = "BORKK'S BANGER STUDIO";
+
+  setWelcomeBannerText(text: string): void {
+    this.welcomeBannerText = text;
+  }
+
+  async registerAdapter(adapter: MidiAdapter): Promise<void> {
+    if (this.adapters.has(adapter.id)) return;
+    this.adapters.set(adapter.id, adapter);
+
+    const unsubMsg = adapter.onMessage((msg) => this.handleRawMessage(adapter, msg));
+    const unsubDev = adapter.onDevicesChange(() => this.refreshDevices());
+    this.unsubscribers.set(adapter.id, [unsubMsg, unsubDev]);
+
+    if (!adapter.isInitialized()) {
+      await adapter.init();
+    }
+    this.refreshDevices();
+  }
+
+  async dispose(): Promise<void> {
+    // Gracefully return Launchpad Mini [MK3] to Live Mode before closing
+    const outputs = this.getOutputs();
+    for (const device of this.knownConnectedDevices.values()) {
+      if (device.isVirtual) continue;
+      const profile = getMidiProfileById(device.profileId);
+      profile.onDisconnecting?.(device, (outId, bytes) => this.send(outId, bytes), outputs);
+    }
+
+    for (const unsubs of this.unsubscribers.values()) {
+      for (const fn of unsubs) fn();
+    }
+    this.unsubscribers.clear();
+
+    for (const adapter of this.adapters.values()) {
+      await adapter.dispose();
+    }
+    this.adapters.clear();
+    this.knownConnectedDevices.clear();
+  }
+
+  getDevices(): MidiDeviceInfo[] {
+    const all: MidiDeviceInfo[] = [];
+    for (const adapter of this.adapters.values()) {
+      all.push(...adapter.getInputs(), ...adapter.getOutputs());
+    }
+    return all;
+  }
+
+  getInputs(): MidiDeviceInfo[] {
+    const inputs: MidiDeviceInfo[] = [];
+    for (const adapter of this.adapters.values()) {
+      inputs.push(...adapter.getInputs());
+    }
+    return inputs;
+  }
+
+  getOutputs(): MidiDeviceInfo[] {
+    const outputs: MidiDeviceInfo[] = [];
+    for (const adapter of this.adapters.values()) {
+      outputs.push(...adapter.getOutputs());
+    }
+    return outputs;
+  }
+
+  getLog(): MidiLogEntry[] {
+    return this.logBuffer;
+  }
+
+  clearLog(): void {
+    this.logBuffer = [];
+    this.emitLog();
+  }
+
+  send(outputDeviceId: string, bytes: readonly number[] | Uint8Array): boolean {
+    for (const adapter of this.adapters.values()) {
+      const hasOutput = adapter.getOutputs().some((o) => o.id === outputDeviceId);
+      if (hasOutput) {
+        return adapter.send(outputDeviceId, bytes);
+      }
+    }
+    return false;
+  }
+
+  /** Convenience helper to push RGB pad LEDs to any connected Launchpad Mini [MK3]. */
+  setLaunchpadPadRgb(note: number, color: LaunchpadRgbColor): boolean {
+    const outputs = this.getOutputs().filter(
+      (o) => o.profileId === 'launchpad-mini-mk3' && !o.isVirtual
+    );
+    if (outputs.length === 0) return false;
+    const payload = buildLaunchpadRgbSysEx([{ note, color }]);
+    return outputs.every((out) => this.send(out.id, payload));
+  }
+
+  /** Convenience helper to set pad palette LED via Note On (Ch1 static / Ch2 flash / Ch3 pulse). */
+  setLaunchpadPadPalette(
+    note: number,
+    paletteColor: number,
+    behavior: LaunchpadLedBehavior = 'static'
+  ): boolean {
+    const outputs = this.getOutputs().filter(
+      (o) => o.profileId === 'launchpad-mini-mk3' && !o.isVirtual
+    );
+    if (outputs.length === 0) return false;
+    const payload = buildLaunchpadNoteOnLed(note, paletteColor, behavior);
+    return outputs.every((out) => this.send(out.id, payload));
+  }
+
+  /** Scroll custom text across any connected Launchpad Mini [MK3] via SysEx 0x07. */
+  scrollLaunchpadText(text: string, color?: LaunchpadRgbColor): boolean {
+    const outputs = this.getOutputs().filter(
+      (o) => o.profileId === 'launchpad-mini-mk3' && !o.isVirtual
+    );
+    if (outputs.length === 0) return false;
+    const payload = buildLaunchpadTextScrollSysEx(text, { loop: false, speed: 12, color });
+    return outputs.every((out) => this.send(out.id, payload));
+  }
+
+  // --- MIDI Learn API ---
+
+  startMidiLearn(targetId: string, label: string): void {
+    this.learningTarget = { targetId, label };
+    this.emitLearnState();
+  }
+
+  cancelMidiLearn(): void {
+    this.learningTarget = null;
+    this.emitLearnState();
+  }
+
+  clearMidiLearnMapping(targetId: string): void {
+    this.learnMappings.delete(targetId);
+    this.emitLearnState();
+  }
+
+  getMidiLearnMappings(): MidiLearnMapping[] {
+    return Array.from(this.learnMappings.values());
+  }
+
+  getLearningTargetId(): string | null {
+    return this.learningTarget?.targetId ?? null;
+  }
+
+  // --- Subscriptions ---
+
+  onEvent(listener: (event: MidiNormalizedEvent) => void): () => void {
+    this.eventListeners.add(listener);
+    return () => {
+      this.eventListeners.delete(listener);
+    };
+  }
+
+  onDevicesChange(listener: (devices: MidiDeviceInfo[]) => void): () => void {
+    this.deviceListeners.add(listener);
+    return () => {
+      this.deviceListeners.delete(listener);
+    };
+  }
+
+  onLogChange(listener: (entries: MidiLogEntry[]) => void): () => void {
+    this.logListeners.add(listener);
+    return () => {
+      this.logListeners.delete(listener);
+    };
+  }
+
+  onLearnApplied(listener: (applied: MidiLearnAppliedEvent) => void): () => void {
+    this.learnListeners.add(listener);
+    return () => {
+      this.learnListeners.delete(listener);
+    };
+  }
+
+  onLearnStateChange(
+    listener: (state: { learningTargetId: string | null; mappings: MidiLearnMapping[] }) => void
+  ): () => void {
+    this.learnStateListeners.add(listener);
+    return () => {
+      this.learnStateListeners.delete(listener);
+    };
+  }
+
+  private refreshDevices(): void {
+    const current = this.getDevices();
+    const outputs = this.getOutputs();
+    const currentIds = new Set(current.map((d) => `${d.adapterId}:${d.direction}:${d.id}`));
+
+    // Detect newly connected devices and run hardware profile handshake (e.g. Launchpad Programmer Mode + Welcome Scroll)
+    const initializedProfiles = new Set<string>();
+    for (const dev of current) {
+      const key = `${dev.adapterId}:${dev.direction}:${dev.id}`;
+      if (!this.knownConnectedDevices.has(key)) {
+        this.knownConnectedDevices.set(key, dev);
+        if (!dev.isVirtual && dev.direction === 'output' && !initializedProfiles.has(dev.profileId)) {
+          const profile = getMidiProfileById(dev.profileId);
+          profile.onConnected?.(
+            dev,
+            (outId, bytes) => this.send(outId, bytes),
+            outputs,
+            this.welcomeBannerText
+          );
+          initializedProfiles.add(dev.profileId);
+        }
+      }
+    }
+
+    // Detect disconnected devices
+    for (const [key, prev] of this.knownConnectedDevices.entries()) {
+      if (!currentIds.has(key)) {
+        this.knownConnectedDevices.delete(key);
+        if (!prev.isVirtual && prev.direction === 'output') {
+          const profile = getMidiProfileById(prev.profileId);
+          profile.onDisconnecting?.(prev, (outId, bytes) => this.send(outId, bytes), outputs);
+        }
+      }
+    }
+
+    for (const listener of this.deviceListeners) {
+      listener(current);
+    }
+  }
+
+  private handleRawMessage(adapter: MidiAdapter, msg: RawMidiMessage): void {
+    const profile = resolveMidiProfile(msg.deviceName, 'input', adapter.isVirtual);
+    const events = profile.parseMessage(msg);
+    const rawHex = bytesToHex(msg.data);
+
+    if (events.length === 0) {
+      this.appendLog({
+        id: `m-${++this.logCounter}`,
+        timestamp: Date.now(),
+        deviceId: msg.deviceId,
+        deviceName: msg.deviceName,
+        profileId: profile.id,
+        summary: `Raw [${rawHex}]`,
+        rawHex,
+        eventType: 'raw',
+      });
+      return;
+    }
+
+    for (const event of events) {
+      this.appendLog({
+        id: `m-${++this.logCounter}`,
+        timestamp: Date.now(),
+        deviceId: msg.deviceId,
+        deviceName: msg.deviceName,
+        profileId: event.profileId,
+        summary: summarizeEvent(event),
+        rawHex,
+        eventType: event.type,
+      });
+
+      // Handle MIDI Learn capture & routing on CC events
+      if (event.type === 'cc') {
+        if (this.learningTarget) {
+          const mapping: MidiLearnMapping = {
+            targetId: this.learningTarget.targetId,
+            label: this.learningTarget.label,
+            controller: event.controller,
+            channel: event.channel,
+            deviceId: null, // accept from any device for frictionless play
+          };
+          this.learnMappings.set(mapping.targetId, mapping);
+          this.learningTarget = null;
+          this.emitLearnState();
+        }
+
+        for (const mapping of this.learnMappings.values()) {
+          const matchesChannel = mapping.channel === null || mapping.channel === event.channel;
+          const matchesDevice = mapping.deviceId === null || mapping.deviceId === event.deviceId;
+          if (mapping.controller === event.controller && matchesChannel && matchesDevice) {
+            for (const listener of this.learnListeners) {
+              listener({ mapping, value: event.value, delta: event.delta });
+            }
+          }
+        }
+      }
+
+      for (const listener of this.eventListeners) {
+        listener(event);
+      }
+    }
+  }
+
+  private appendLog(entry: MidiLogEntry): void {
+    this.logBuffer = [entry, ...this.logBuffer].slice(0, this.maxLogEntries);
+    this.emitLog();
+  }
+
+  private emitLog(): void {
+    for (const listener of this.logListeners) {
+      listener(this.logBuffer);
+    }
+  }
+
+  private emitLearnState(): void {
+    const state = {
+      learningTargetId: this.learningTarget?.targetId ?? null,
+      mappings: this.getMidiLearnMappings(),
+    };
+    for (const listener of this.learnStateListeners) {
+      listener(state);
+    }
+  }
+}

@@ -1,0 +1,227 @@
+{
+  "nav": {
+    "play": "HRANÍ",
+    "frankensound": "FRANKENSOUND",
+    "learn": "VÝUKA",
+    "studio": "STUDIO",
+    "soundhub": "KNIHOVNA",
+    "profile": "PROFIL"
+  },
+  "header": {
+    "enableAudio": "Zapnout zvuk",
+    "audioReady": "Zvuk aktivní",
+    "virtualMidi": "Virtuální MIDI",
+    "limiterActive": "Omezovač -1 dB",
+    "enTerms": "EN studiové pojmy",
+    "coreLabel": "Jádro v0.2 (1B)"
+  },
+  "notice": {
+    "btTitle": "Tip pro nízkou latenci:",
+    "btText": "Pro hraní v reálném čase doporučujeme kabelová sluchátka nebo reproduktory. Bluetooth sluchátka mívají slyšitelné zpoždění zvuku.",
+    "btDismiss": "Rozumím, nezobrazovat"
+  },
+  "midiBar": {
+    "connectedDevices": "MIDI zařízení",
+    "noHardware": "Žádný fyzický MIDI kontroler — hraj přes Virtuální MIDI nebo připoj USB MIDI",
+    "webMidiUnsupported": "Prohlížeč nepodporuje Web MIDI API (Virtuální MIDI je aktivní)",
+    "octave": "Oktáva",
+    "octaveDown": "Oktáva dolů",
+    "octaveUp": "Oktáva nahoru"
+  },
+  "genres": {
+    "all": "Vše",
+    "Game OST": "Herní hudba",
+    "Metal": "Metal",
+    "Nu-Metal": "Nu-Metal",
+    "Grunge": "Grunge",
+    "Rock": "Rock",
+    "Punk": "Punk",
+    "Ambient": "Ambient",
+    "Classic": "Klasika"
+  },
+  "play": {
+    "presetsTitle": "Zvuková banka",
+    "presetsCount": "{{count}} zvuků",
+    "searchPlaceholder": "Hledat zvuk...",
+    "noResults": "Žádný zvuk neodpovídá filtru.",
+    "fxTitle": "Živý efektový rack",
+    "fxHint": "Táhni knobem nahoru/dolů (dvojklik = výchozí hodnota)",
+    "fxTitleEn": "Live FX Rack",
+    "midiLearn": "Učit MIDI",
+    "midiLearnEn": "MIDI Learn",
+    "midiLearning": "Čekám na CC...",
+    "clearMap": "Zrušit mapování",
+    "on": "Zapnuto",
+    "off": "Vypnuto",
+    "keyboardTitle": "Klaviatura",
+    "keyboardHint": "Hraj myší nebo na PC klávesnici (Z–M, Q–P, Mezerník = Držák tónu, [ / ] = Oktáva)",
+    "rangeLabel": "Rozsah klaviatury",
+    "ranges": {
+      "61": "61 kláves (C2–C7)",
+      "3oct": "3 oktávy (C3–C6)",
+      "2oct": "2 oktávy XL (C3–C5)"
+    },
+    "scaleLabel": "Stupnice",
+    "scales": {
+      "none": "Bez nápovědy",
+      "eMinor": "E moll",
+      "dMinor": "D moll",
+      "aPentatonic": "A pentatonika",
+      "cMajor": "C dur"
+    },
+    "chordLabel": "Akord",
+    "chordEmpty": "—",
+    "padsTitle": "Rychlé pady (bicí / spouštěče)",
+    "jamTitle": "Doprovodná kapela",
+    "jamPlay": "Spustit smyčku",
+    "jamStop": "Zastavit",
+    "monitorTitle": "Živý MIDI monitor",
+    "monitorShow": "Zobrazit monitor",
+    "monitorHide": "Skrýt monitor",
+    "monitorClear": "Vyčistit",
+    "monitorEmpty": "Zatím žádné MIDI zprávy. Stiskni klávesu, pad nebo pohni kolečkem.",
+    "masterVolume": "Hlasitost",
+    "pitchBend": "Ohyb tónu",
+    "pitchBendEn": "Pitch Bend",
+    "modWheel": "Modulace",
+    "modWheelEn": "Mod Wheel",
+    "sustain": "Držák tónu",
+    "sustainEn": "Sustain",
+    "fxModules": {
+      "filter": {
+        "name": "Filtr",
+        "nameEn": "Filter",
+        "primary": "Ořez",
+        "primaryEn": "Cutoff",
+        "secondary": "Rezonance",
+        "secondaryEn": "Resonance"
+      },
+      "drive": {
+        "name": "Zkreslení",
+        "nameEn": "Drive / Fuzz",
+        "primary": "Intenzita",
+        "primaryEn": "Drive",
+        "secondary": "Poměr",
+        "secondaryEn": "Mix"
+      },
+      "delay": {
+        "name": "Ozvěna",
+        "nameEn": "Stereo Delay",
+        "primary": "Poměr",
+        "primaryEn": "Mix",
+        "secondary": "Opakování",
+        "secondaryEn": "Feedback"
+      },
+      "reverb": {
+        "name": "Prostor",
+        "nameEn": "Space Reverb",
+        "primary": "Poměr",
+        "primaryEn": "Mix",
+        "secondary": "Velikost",
+        "secondaryEn": "Size"
+      }
+    }
+  },
+  "presetSubs": {
+    "grand-piano": "Plné koncertní piano",
+    "voxel-felt-piano": "Jemné tlumené piano — nálada kostičkových světů",
+    "haunted-music-box": "Tajemná kovová hrací skříňka",
+    "creepy-toy-piano": "Rozladěné dětské hororové piano",
+    "rhodes-e-piano": "Teplé elektrické piano",
+    "rock-organ": "Nakopnuté rockové varhany",
+    "gothic-pipe-organ": "Mohutné gotické chrámové varhany",
+    "heavy-power-chord": "Hutná zkreslená kvintová kytara",
+    "drop-d-numetal-chug": "Podladěný metalový riff s tlumením",
+    "seattle-grunge-fuzz": "Špinavý fuzz zvuk devadesátkového grunge",
+    "clean-indie-grunge": "Čistá kytara pro tiché sloky",
+    "punk-overdrive-lead": "Rychlá ostrá punková kytara",
+    "galloping-metal-bass": "Průrazná metalová basa hraná trsátkem",
+    "gritty-grunge-bass": "Chraplavá zkreslená grunge basa",
+    "sub-808-bass": "Hluboká dunivá sub-basa",
+    "acid-reese-bass": "Agresivní rozladěná syntetická basa",
+    "determination-square": "Ostrý 8bitový chiptune zvuk",
+    "boss-battle-lead": "Agresivní sólový syntezátor pro souboj s bossem",
+    "snes-retro-brass": "Klasické retro herní žestě",
+    "moog-fat-lead": "Tlustý analogový sólový tón",
+    "80s-saw-brass": "Široké žestě osmdesátých let",
+    "festival-supersaw": "Mohutný stadionový taneční syntezátor",
+    "fm-bell-pluck": "Krystalické FM zvonky",
+    "cyberpunk-arp": "Krátký futuristický arpeggio zvuk",
+    "warm-ambient-pad": "Dlouhý hřejivý ambientní podkres",
+    "dark-industrial-drone": "Temný industriální kovový hučák",
+    "haunted-choir-pad": "Éterický strašidelný sbor",
+    "glitch-metallic-lead": "Kovový digitální glitch syntezátor",
+    "epic-boss-strings": "Dramatické smyčce pro finální souboj",
+    "solo-cello": "Výrazné sólové violoncello",
+    "cinematic-brass": "Široké filmové žestě",
+    "marimba-kalimba": "Dřevěná perkusivní melodie",
+    "classic-metal-kit": "Dvojšlapka, průrazný virbl a činely",
+    "numetal-industrial-kit": "Sub-kopák a kovové industriální perkuse",
+    "grunge-hardrock-kit": "Široká syrová rocková sada",
+    "fast-punk-kit": "Rychlá punková bicí sada",
+    "chiptune-8bit-kit": "Klasická 8bitová herní bicí sada"
+  },
+  "jamLoops": {
+    "classic-metal": {
+      "name": "Klasický metal",
+      "desc": "Dvojšlapka a rychlý basový riff v E moll"
+    },
+    "numetal-groove": {
+      "name": "Nu-Metal groove",
+      "desc": "Hutný synkopovaný rytmus s podladěnou basou"
+    },
+    "grunge-riff": {
+      "name": "Grunge devadesátky",
+      "desc": "Valivý rockový beat s špinavou basou"
+    },
+    "fast-punk": {
+      "name": "Rychlý punk",
+      "desc": "Energický beat 175 BPM pro rychlá sóla"
+    },
+    "pixel-boss": {
+      "name": "Souboj s bossem",
+      "desc": "Rychlé 8bitové bicí a dramatická basová linka"
+    },
+    "ambient-voxel": {
+      "name": "Klidný ambient",
+      "desc": "Pomalý prostorový podklad pro pianové improvizace"
+    }
+  },
+  "profile": {
+    "title": "Profil a motivace",
+    "activeProfile": "Aktivní profil",
+    "createProfile": "Přidat nový profil",
+    "namePlaceholder": "Jméno hráče...",
+    "add": "Vytvořit",
+    "accentColor": "Akcentní barva studia",
+    "favoriteGenres": "Oblíbené žánry",
+    "licenseStatus": "Licence a přístup k funkcím",
+    "devUnlocked": "Vývojový režim — všechny funkce jsou odemčené",
+    "tierLabel": "Úroveň",
+    "storageBackend": "Úložiště"
+  },
+  "placeholders": {
+    "roadmapTag": "Plánováno pro",
+    "backToPlay": "Zpět do režimu HRANÍ",
+    "frankensound": {
+      "phase": "Fáze 2",
+      "title": "FRANKENSOUND — Zvuková laboratoř",
+      "desc": "5 přepínatelných panelů (MUG-61, POLY-84, IRON-FX, CHIP-8, STITCH), živý osciloskop a spektrální analyzér, mutátor ZAP IT! a sdílitelné zvukové karty."
+    },
+    "learn": {
+      "phase": "Fáze 3",
+      "title": "VÝUKA — Padající noty a MIDI akademie",
+      "desc": "Plynulé padající noty, čekací režim, smyčka A–B, notová osnova, 45 startovních skladeb, vkládání vlastních souborů .mid a mise pro ovládání hardwaru."
+    },
+    "studio": {
+      "phase": "Fáze 4",
+      "title": "STUDIO — 8stopý smyčkovač a mikrofonní sampler",
+      "desc": "Barevná 8stopá mřížka zrcadlená 1:1 na Launchpadu Mini [MK3], současné nahrávání ze všech 3 nástrojů, mikrofonní sampler, export .wav a vertikálních videí 9:16."
+    },
+    "soundhub": {
+      "phase": "Fáze 4 a 5",
+      "title": "KNIHOVNA — Balíčky, SoundFont2 a pluginy",
+      "desc": "Stahování bezplatných zvukových balíčků jedním kliknutím, import .sf2, webové pluginy WAM2 a v desktopové verzi nativní podpora VST3 / CLAP."
+    }
+  }
+}

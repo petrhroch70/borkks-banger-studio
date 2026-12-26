@@ -1,0 +1,217 @@
+import { create } from 'zustand';
+import type {
+  AudioPresetDefinition,
+  FxModuleId,
+  JamLoopDefinition,
+} from '../core/audio/types';
+import type { ScaleId } from '../core/audio/musicTheory';
+import { getStudioRuntime, type StudioRuntimeSnapshot } from '../core/runtime/StudioRuntime';
+import { useProfileStore } from './useProfileStore';
+
+export type KeyboardRangeMode = '61' | '3oct' | '2oct';
+
+export type AppSectionId =
+  | 'play'
+  | 'frankensound'
+  | 'learn'
+  | 'studio'
+  | 'soundhub'
+  | 'profile';
+
+interface StudioStoreState {
+  activeSection: AppSectionId;
+  initialized: boolean;
+  presets: AudioPresetDefinition[];
+  jamLoops: readonly JamLoopDefinition[];
+  storageBackend: string;
+  licenseTier: string;
+  devUnlockAll: boolean;
+  showEnStudioTerms: boolean;
+  keyboardRange: KeyboardRangeMode;
+  selectedScale: ScaleId;
+  midiMonitorOpen: boolean;
+  bluetoothNoticeDismissed: boolean;
+  snapshot: StudioRuntimeSnapshot;
+
+  initRuntime: () => Promise<void>;
+  setActiveSection: (section: AppSectionId) => void;
+  setShowEnStudioTerms: (enabled: boolean) => void;
+  setKeyboardRange: (range: KeyboardRangeMode) => void;
+  setSelectedScale: (scale: ScaleId) => void;
+  setMidiMonitorOpen: (open: boolean) => void;
+  dismissBluetoothNotice: () => void;
+  getSpectrumLevels: (barCount?: number) => number[];
+  unlockAudio: () => Promise<void>;
+  setVirtualMidiEnabled: (enabled: boolean) => void;
+  setVirtualOctave: (octave: number) => void;
+  selectPreset: (presetId: string) => void;
+  setMasterVolume: (volume01: number) => void;
+  noteOn: (note: number, velocity?: number) => Promise<void>;
+  noteOff: (note: number) => void;
+  padTrigger: (row: number, col: number, pressed: boolean) => Promise<void>;
+  setPitchBend: (value: number) => void;
+  setModWheel: (value01: number) => void;
+  sendTestCC: (controller: number, value01: number) => void;
+  setFxEnabled: (id: FxModuleId, enabled: boolean) => void;
+  setFxAmount: (id: FxModuleId, amount: number) => void;
+  setFxSecondary: (id: FxModuleId, secondary: number) => void;
+  toggleMidiLearn: (targetId: string, label: string) => void;
+  clearMidiLearnMapping: (targetId: string) => void;
+  clearMidiLog: () => void;
+  setJamLoop: (loopId: string) => void;
+  setJamBpm: (bpm: number) => void;
+  toggleJam: () => Promise<void>;
+  stopJam: () => void;
+}
+
+const BT_NOTICE_STORAGE_KEY = 'bbs_bt_latency_notice_dismissed';
+
+function readBtNoticeDismissed(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(BT_NOTICE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const initialRuntime = getStudioRuntime();
+
+export const useStudioStore = create<StudioStoreState>((set, get) => ({
+  activeSection: 'play',
+  initialized: false,
+  presets: initialRuntime.getPresets(),
+  jamLoops: initialRuntime.getJamLoops(),
+  storageBackend: initialRuntime.storage.backend,
+  licenseTier: initialRuntime.featureGate.getSnapshot().tier,
+  devUnlockAll: initialRuntime.featureGate.getSnapshot().devUnlockAll,
+  showEnStudioTerms: false,
+  keyboardRange: '3oct',
+  selectedScale: 'none',
+  midiMonitorOpen: false,
+  bluetoothNoticeDismissed: readBtNoticeDismissed(),
+  snapshot: initialRuntime.getSnapshot(),
+
+  initRuntime: async () => {
+    if (get().initialized) return;
+    set({ initialized: true });
+    await useProfileStore.getState().hydrate();
+    const activeProfile = useProfileStore.getState().getActiveProfile();
+    const runtime = getStudioRuntime();
+
+    runtime.subscribe((snapshot) => {
+      set({ snapshot });
+    });
+
+    await runtime.init(activeProfile.studioTitle);
+    set({
+      presets: runtime.getPresets(),
+      jamLoops: runtime.getJamLoops(),
+      snapshot: runtime.getSnapshot(),
+    });
+  },
+
+  setActiveSection: (section) => set({ activeSection: section }),
+
+  setShowEnStudioTerms: (enabled) => set({ showEnStudioTerms: enabled }),
+
+  setKeyboardRange: (range) => set({ keyboardRange: range }),
+
+  setSelectedScale: (scale) => set({ selectedScale: scale }),
+
+  setMidiMonitorOpen: (open) => set({ midiMonitorOpen: open }),
+
+  dismissBluetoothNotice: () => {
+    try {
+      window.localStorage.setItem(BT_NOTICE_STORAGE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    set({ bluetoothNoticeDismissed: true });
+  },
+
+  getSpectrumLevels: (barCount = 16) => getStudioRuntime().getSpectrumLevels(barCount),
+
+  unlockAudio: async () => {
+    await getStudioRuntime().unlockAudio();
+  },
+
+  setVirtualMidiEnabled: (enabled) => {
+    getStudioRuntime().setVirtualMidiEnabled(enabled);
+  },
+
+  setVirtualOctave: (octave) => {
+    getStudioRuntime().setVirtualOctave(octave);
+  },
+
+  selectPreset: (presetId) => {
+    getStudioRuntime().selectPreset(presetId);
+  },
+
+  setMasterVolume: (volume01) => {
+    getStudioRuntime().setMasterVolume(volume01);
+  },
+
+  noteOn: async (note, velocity) => {
+    await getStudioRuntime().uiNoteOn(note, velocity);
+  },
+
+  noteOff: (note) => {
+    getStudioRuntime().uiNoteOff(note);
+  },
+
+  padTrigger: async (row, col, pressed) => {
+    await getStudioRuntime().uiPadTrigger(row, col, pressed);
+  },
+
+  setPitchBend: (value) => {
+    getStudioRuntime().uiSetPitchBend(value);
+  },
+
+  setModWheel: (value01) => {
+    getStudioRuntime().uiSetModWheel(value01);
+  },
+
+  sendTestCC: (controller, value01) => {
+    getStudioRuntime().uiSendTestCC(controller, value01);
+  },
+
+  setFxEnabled: (id, enabled) => {
+    getStudioRuntime().setFxEnabled(id, enabled);
+  },
+
+  setFxAmount: (id, amount) => {
+    getStudioRuntime().setFxAmount(id, amount);
+  },
+
+  setFxSecondary: (id, secondary) => {
+    getStudioRuntime().setFxSecondary(id, secondary);
+  },
+
+  toggleMidiLearn: (targetId, label) => {
+    getStudioRuntime().startMidiLearn(targetId, label);
+  },
+
+  clearMidiLearnMapping: (targetId) => {
+    getStudioRuntime().clearMidiLearnMapping(targetId);
+  },
+
+  clearMidiLog: () => {
+    getStudioRuntime().clearMidiLog();
+  },
+
+  setJamLoop: (loopId) => {
+    getStudioRuntime().setJamLoop(loopId);
+  },
+
+  setJamBpm: (bpm) => {
+    getStudioRuntime().setJamBpm(bpm);
+  },
+
+  toggleJam: async () => {
+    await getStudioRuntime().toggleJam();
+  },
+
+  stopJam: () => {
+    getStudioRuntime().stopJam();
+  },
+}));
