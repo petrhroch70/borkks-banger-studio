@@ -15,7 +15,19 @@ export type PresetGenreTag =
   | 'Ambient'
   | 'Classic';
 
-export type SynthEngineKind = 'standard' | 'fm' | 'drums';
+export type SynthEngineKind = 'standard' | 'fm' | 'drums' | 'hd-sample';
+
+export type HdSampleProvider =
+  | 'splendid-piano'
+  | 'electric-piano'
+  | 'mellotron'
+  | 'soundfont';
+
+export interface HdSampleConfig {
+  provider: HdSampleProvider;
+  instrument: string;
+  volume?: number; // 0..127
+}
 
 export interface StandardSynthConfig {
   oscillatorType: 'sine' | 'triangle' | 'square' | 'sawtooth' | 'fatsawtooth' | 'fatsquare' | 'pulse';
@@ -68,6 +80,8 @@ export interface AudioPresetDefinition {
   tags: PresetGenreTag[];
   engine: SynthEngineKind;
   accentColor: string;
+  isHdSample?: boolean;
+  hdSampleConfig?: HdSampleConfig;
   standardConfig?: StandardSynthConfig;
   fmConfig?: FmSynthConfig;
   drumPads?: DrumPadSpec[];

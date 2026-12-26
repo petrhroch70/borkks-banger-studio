@@ -74,6 +74,8 @@ export interface StudioRuntimeSnapshot {
   virtualMidiEnabled: boolean;
   virtualOctave: number;
   activePresetId: string;
+  hdLoadingPresetId: string | null;
+  loadedHdPresetIds: string[];
   oneFingerMode: OneFingerChordMode;
   drumPadMidiNotes: Record<DrumPadKind, number>;
   learningDrumPadKind: DrumPadKind | null;
@@ -235,6 +237,7 @@ export class StudioRuntime {
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
 
     this.cleanupFns.push(
+      this.audio.hdSamples.subscribe(() => this.emitSnapshot()),
       this.micSampler.subscribe(() => this.emitSnapshot()),
       this.studioEngine.subscribe(() => {
         this.autosaveDirty = true;
@@ -310,6 +313,8 @@ export class StudioRuntime {
       virtualMidiEnabled: this.virtualMidi.isEnabled(),
       virtualOctave: this.virtualMidi.getBaseOctave(),
       activePresetId: this.audio.getActivePreset().id,
+      hdLoadingPresetId: this.audio.hdSamples.getState().loadingPresetId,
+      loadedHdPresetIds: this.audio.hdSamples.getState().loadedHdPresetIds,
       oneFingerMode: this.oneFingerMode,
       drumPadMidiNotes: { ...this.drumPadMidiNotes },
       learningDrumPadKind: this.learningDrumPadKind,

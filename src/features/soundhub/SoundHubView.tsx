@@ -2,6 +2,7 @@ import {
   CheckCircle2,
   Cpu,
   Download,
+  ExternalLink,
   FileAudio,
   FolderPlus,
   Package,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FREE_VST_CATALOG, type FreeVstCategory } from '../../core/plugins/freeVstCatalog';
 import { SOUND_HUB_CATALOG } from '../../core/storage/soundHubCatalog';
 import { isTauriEnv, saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
@@ -21,6 +23,7 @@ import { useStudioStore } from '../../store/useStudioStore';
 export function SoundHubView() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'packs' | 'import' | 'plugins'>('packs');
+  const [vstCategoryFilter, setVstCategoryFilter] = useState<'all' | FreeVstCategory>('all');
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [customFolder, setCustomFolder] = useState('');
   const [extWamName, setExtWamName] = useState('');
@@ -481,6 +484,86 @@ export function SoundHubView() {
             <div className="flex items-center gap-2 text-xs text-emerald-300">
               <ShieldCheck className="h-4 w-4" />
               <span>{devUnlockAll ? t('profile.devUnlocked') : t('soundhub.vstProHint')}</span>
+            </div>
+          </section>
+
+          {/* Full-Width Curated Directory of Top 15 100% FREE VST3 / CLAP Plugins */}
+          <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4 lg:col-span-12">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-black uppercase tracking-wider text-white">
+                  {t('soundhub.freeVstDirectoryTitle')} ({FREE_VST_CATALOG.length})
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-400">{t('soundhub.freeVstDirectoryDesc')}</p>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(['all', 'synth', 'guitar-amp', 'orchestra-piano', 'drums-sampler', 'fx'] as const).map(
+                  (cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setVstCategoryFilter(cat)}
+                      className={`rounded-md border px-2.5 py-1 text-[10px] font-bold transition ${
+                        vstCategoryFilter === cat
+                          ? theme.badgeClass
+                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      {t(`soundhub.vstCategories.${cat}`)}
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+              {FREE_VST_CATALOG.filter(
+                (p) => vstCategoryFilter === 'all' || p.category === vstCategoryFilter
+              ).map((vst) => (
+                <div
+                  key={vst.id}
+                  className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/90 p-3 transition hover:border-zinc-600"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-black text-zinc-100">{vst.name}</span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {vst.formats.map((f) => (
+                          <span
+                            key={f}
+                            className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-cyan-300"
+                          >
+                            {f}
+                          </span>
+                        ))}
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
+                          FREE
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-zinc-500">
+                      {vst.vendor} • {vst.license}
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-300">
+                      {t(vst.descKey)}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[10px] font-bold text-zinc-500">
+                      {t(`soundhub.vstCategories.${vst.category}`)}
+                    </span>
+                    <a
+                      href={vst.officialUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[10px] font-black uppercase text-cyan-200 transition hover:bg-cyan-500/25"
+                    >
+                      <span>{t('soundhub.downloadOfficial')}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         </div>

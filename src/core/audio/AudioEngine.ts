@@ -3,6 +3,7 @@ import type { OneShotFxKind } from '../../assets/sounds/oneShotFx';
 import { FrankenSynthEngine } from '../frankensound/FrankenSynthEngine';
 import type { FrankenPatch } from '../frankensound/types';
 import { FxRack } from './FxRack';
+import { HdSampleEngine } from './HdSampleEngine';
 import { JamCompanion, STARTER_JAM_LOOPS } from './JamCompanion';
 import { playCleanOneShotFx } from './OneShotFxSynth';
 import { PresetRegistry } from './PresetRegistry';
@@ -167,12 +168,17 @@ function createDrumVoiceBank(): DrumVoiceBank {
 export class AudioEngine {
   readonly presets: PresetRegistry;
   readonly soundFonts: BasicSoundFontLoader;
+  readonly hdSamples: HdSampleEngine;
 
   private masterGain: Tone.Gain | null = null;
   private insertDistortion: Tone.Distortion | null = null;
   private insertChorus: Tone.Chorus | null = null;
   private insertCrusher: Tone.BitCrusher | null = null;
   private insertAutoWah: Tone.AutoWah | null = null;
+  private insertPhaser: Tone.Phaser | null = null;
+  private insertTremolo: Tone.Tremolo | null = null;
+  private insertEq3: Tone.EQ3 | null = null;
+  private hdSampleBus: GainNode | null = null;
   private masterCompressor: Tone.Compressor | null = null;
   private masterLimiter: Tone.Limiter | null = null;
   private spectrumAnalyser: Tone.Analyser | null = null;
@@ -206,6 +212,7 @@ export class AudioEngine {
   constructor(presets: PresetRegistry = new PresetRegistry()) {
     this.presets = presets;
     this.soundFonts = new BasicSoundFontLoader();
+    this.hdSamples = new HdSampleEngine();
     this.activePreset = this.presets.getDefault();
   }
 
@@ -221,6 +228,9 @@ export class AudioEngine {
     }
     this.ensureGraph();
     this.unlocked = Tone.getContext().state === 'running';
+    if (this.unlocked && this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
+      void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
+    }
     return this.unlocked;
   }
 
@@ -397,6 +407,33 @@ export class AudioEngine {
           this.insertAutoWah.wet.rampTo(wet, 0.02);
         }
         break;
+      case 'wam2-vintage-phaser':
+        if (this.insertPhaser) {
+          this.insertPhaser.frequency.value = 0.25 + get('rate', 0.4) * 5.5;
+          this.insertPhaser.octaves = 1 + get('depth', 0.65) * 4;
+          this.insertPhaser.wet.rampTo(wet, 0.02);
+        }
+        break;
+      case 'wam2-stereo-tremolo':
+        if (this.insertTremolo) {
+          this.insertTremolo.frequency.value = 1 + get('rate', 0.45) * 11;
+          this.insertTremolo.depth.value = get('depth', 0.7);
+          this.insertTremolo.wet.rampTo(wet, 0.02);
+        }
+        break;
+      case 'wam2-studio-eq3':
+        if (this.insertEq3) {
+          if (bypassed) {
+            this.insertEq3.low.value = 0;
+            this.insertEq3.mid.value = 0;
+            this.insertEq3.high.value = 0;
+          } else {
+            this.insertEq3.low.value = (get('low', 0.5) - 0.5) * 18;
+            this.insertEq3.mid.value = (get('mid', 0.5) - 0.5) * 18;
+            this.insertEq3.high.value = (get('high', 0.5) - 0.5) * 18;
+          }
+        }
+        break;
     }
   }
 
@@ -426,6 +463,9 @@ export class AudioEngine {
 
     if (this.unlocked) {
       this.applyActivePresetToGraph();
+      if (next.engine === 'hd-sample' && next.hdSampleConfig) {
+        void this.hdSamples.ensureLoaded(next.id, next.hdSampleConfig);
+      }
     }
     return this.activePreset;
   }
@@ -451,6 +491,16 @@ export class AudioEngine {
     if (this.activePreset.engine === 'drums') {
       this.triggerDrumNote(midiNote, safeVel);
       return;
+    }
+
+    if (this.activePreset.engine === 'hd-sample') {
+      if (this.hdSamples.noteOn(this.activePreset.id, midiNote, safeVel, this.pitchBend * 2)) {
+        return;
+      }
+      // If still downloading or offline, trigger load & fall back seamlessly to standardSynth
+      if (this.activePreset.hdSampleConfig && !this.hdSamples.getState().loadingPresetId) {
+        void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
+      }
     }
 
     const freq = midiToFrequency(midiNote);
@@ -482,6 +532,10 @@ export class AudioEngine {
       return;
     }
 
+    if (this.activePreset.engine === 'hd-sample') {
+      this.hdSamples.noteOff(this.activePreset.id, midiNote);
+    }
+
     const freq = midiToFrequency(midiNote);
     if (this.activePreset.engine === 'fm') {
       this.fmSynth?.triggerRelease(freq, Tone.now());
@@ -493,6 +547,7 @@ export class AudioEngine {
   releaseAllNotes(): void {
     this.heldNotes.clear();
     this.sustainedNotes.clear();
+    this.hdSamples.releaseAll();
     this.standardSynth?.releaseAll(Tone.now());
     this.fmSynth?.releaseAll(Tone.now());
     this.frankenSynth?.releaseAll();
@@ -675,6 +730,11 @@ export class AudioEngine {
     this.insertChorus?.dispose();
     this.insertCrusher?.dispose();
     this.insertAutoWah?.dispose();
+    this.insertPhaser?.dispose();
+    this.insertTremolo?.dispose();
+    this.insertEq3?.dispose();
+    this.hdSamples.dispose();
+    this.hdSampleBus?.disconnect();
     this.masterGain?.dispose();
     this.masterCompressor?.dispose();
     this.spectrumAnalyser?.dispose();
@@ -695,6 +755,10 @@ export class AudioEngine {
     this.insertChorus = null;
     this.insertCrusher = null;
     this.insertAutoWah = null;
+    this.insertPhaser = null;
+    this.insertTremolo = null;
+    this.insertEq3 = null;
+    this.hdSampleBus = null;
     this.masterGain = null;
     this.masterCompressor = null;
     this.spectrumAnalyser = null;
@@ -726,8 +790,15 @@ export class AudioEngine {
       this.masterLimiter.connect(this.mediaStreamDest);
     }
 
+    this.insertEq3 = new Tone.EQ3({ low: 0, mid: 0, high: 0 }).connect(this.masterCompressor);
+    this.insertTremolo = new Tone.Tremolo({ frequency: 4, depth: 0.7, wet: 0 })
+      .start()
+      .connect(this.insertEq3);
+    this.insertPhaser = new Tone.Phaser({ frequency: 1.2, octaves: 3, baseFrequency: 350, wet: 0 }).connect(
+      this.insertTremolo
+    );
     this.insertAutoWah = new Tone.AutoWah({ baseFrequency: 180, octaves: 4, sensitivity: -12, wet: 0 }).connect(
-      this.masterCompressor
+      this.insertPhaser
     );
     this.insertCrusher = new Tone.BitCrusher(8).connect(this.insertAutoWah);
     this.insertCrusher.wet.value = 0;
@@ -741,6 +812,14 @@ export class AudioEngine {
     this.masterGain = new Tone.Gain(this.masterVolume).connect(this.insertDistortion);
     this.fxRack = new FxRack();
     this.fxRack.output.connect(this.masterGain);
+
+    // Attach smplr HD Multi-Sample Engine cleanly into FxRack -> Master Compressor -> Tone.Limiter(-1)
+    if ('createGain' in rawCtx) {
+      this.hdSampleBus = (rawCtx as AudioContext).createGain();
+      this.hdSampleBus.gain.value = 1;
+      Tone.connect(this.hdSampleBus, this.fxRack.input);
+      this.hdSamples.attach(rawCtx as AudioContext, this.hdSampleBus);
+    }
 
     this.frankenSynth = new FrankenSynthEngine(this.pendingFrankenPatch ?? undefined);
     this.frankenSynth.output.connect(this.masterGain);

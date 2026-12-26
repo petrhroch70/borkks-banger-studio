@@ -1,5 +1,6 @@
 import { CLASSIC_METAL_KIT_PADS, SEVEN_DRUM_KITS } from '../../assets/sounds/drumKits';
 import { EXTENDED_PRESETS } from '../../assets/sounds/extendedPresets';
+import { HD_SAMPLE_PRESETS } from '../../assets/sounds/hdSamplePresets';
 import type { AudioPresetDefinition } from './types';
 
 export { CLASSIC_METAL_KIT_PADS };
@@ -536,9 +537,11 @@ const BASE_MELODIC_PRESETS: readonly AudioPresetDefinition[] = [
 ];
 
 /**
- * Complete built-in Phase 5 sound bank: 56 melodic presets + 7 full 16-pad drum kits = 63 sounds.
+ * Complete built-in sound bank: 42 real HD multi-sampled studio instruments (smplr + CacheStorage)
+ * + 56 instant offline Tone.js melodic presets + 7 full 16-pad drum kits = 105 playable sounds.
  */
 export const STARTER_PRESETS: readonly AudioPresetDefinition[] = [
+  ...HD_SAMPLE_PRESETS,
   ...BASE_MELODIC_PRESETS,
   ...EXTENDED_PRESETS,
   ...SEVEN_DRUM_KITS,

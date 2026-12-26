@@ -23,16 +23,28 @@ import { ONE_SHOT_FX_BANK } from '../../assets/sounds/oneShotFx';
 import { HelpTooltip } from '../../components/HelpTooltip';
 import { RotaryKnob } from '../../components/RotaryKnob';
 import { detectChordName, isNoteInScale, SCALES } from '../../core/audio/musicTheory';
-import type { FxModuleId, PresetGenreTag } from '../../core/audio/types';
+import type { FxModuleId, PresetCategory, PresetGenreTag } from '../../core/audio/types';
 import type { DrumPadKind } from '../../core/runtime/drumPadDefaults';
 import type { OneFingerChordMode } from '../../core/runtime/StudioRuntime';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore, type KeyboardRangeMode } from '../../store/useStudioStore';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
-const GENRE_FILTERS: ReadonlyArray<'all' | 'favorites' | PresetGenreTag> = [
+type SoundCategoryFilter = 'all' | 'favorites' | 'hd-only' | PresetCategory;
+
+const CATEGORY_FILTERS: ReadonlyArray<SoundCategoryFilter> = [
   'all',
+  'hd-only',
   'favorites',
+  'piano-keys',
+  'guitar-bass',
+  'pixel-synth',
+  'orchestra',
+  'drums',
+];
+
+const GENRE_FILTERS: ReadonlyArray<'all' | PresetGenreTag> = [
+  'all',
   'Game OST',
   'Metal',
   'Nu-Metal',
@@ -80,7 +92,8 @@ function formatMidiNote(midiNote: number): string {
 export function PlayView() {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
-  const [genreFilter, setGenreFilter] = useState<'all' | 'favorites' | PresetGenreTag>('all');
+  const [categoryFilter, setCategoryFilter] = useState<SoundCategoryFilter>('all');
+  const [genreFilter, setGenreFilter] = useState<'all' | PresetGenreTag>('all');
   const [padStripMode, setPadStripMode] = useState<'drums' | 'oneshots'>('drums');
   const [padsExpanded, setPadsExpanded] = useState(true);
   const [litPadId, setLitPadId] = useState<string | null>(null);
@@ -145,15 +158,24 @@ export function PlayView() {
   const filteredPresets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return presets.filter((preset) => {
-      if (genreFilter === 'favorites' && !favoritePresetIds.includes(preset.id)) return false;
-      if (genreFilter !== 'all' && genreFilter !== 'favorites' && !preset.tags.includes(genreFilter)) {
+      if (categoryFilter === 'favorites' && !favoritePresetIds.includes(preset.id)) return false;
+      if (categoryFilter === 'hd-only' && !preset.isHdSample) return false;
+      if (
+        categoryFilter !== 'all' &&
+        categoryFilter !== 'favorites' &&
+        categoryFilter !== 'hd-only' &&
+        preset.category !== categoryFilter
+      ) {
+        return false;
+      }
+      if (genreFilter !== 'all' && !preset.tags.includes(genreFilter)) {
         return false;
       }
       if (!q) return true;
       const sub = t(preset.subtitleKey).toLowerCase();
       return preset.name.toLowerCase().includes(q) || sub.includes(q);
     });
-  }, [presets, genreFilter, favoritePresetIds, searchQuery, t]);
+  }, [presets, categoryFilter, genreFilter, favoritePresetIds, searchQuery, t]);
 
   // Full-width keyboard range
   const { startNote, endNote } = useMemo(() => {
@@ -244,7 +266,31 @@ export function PlayView() {
             </div>
           </div>
 
-          {/* Genre Filter Pills (including ★ Favorites) */}
+          {/* Row 1: Instrument Category Filter Pills (All, HD Samples, Favorites, Piano, Guitar, Synth, Orchestra, Drums) */}
+          <div className="mb-1.5 flex flex-wrap gap-1">
+            {CATEGORY_FILTERS.map((cat) => {
+              const active = categoryFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black transition ${
+                    active
+                      ? cat === 'hd-only'
+                        ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                        : theme.badgeClass
+                      : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-600 hover:text-white'
+                  }`}
+                >
+                  {cat === 'favorites' && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                  <span>{t(`play.categories.${cat}`)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Row 2: Genre Filter Pills */}
           <div className="mb-2 flex flex-wrap gap-1">
             {GENRE_FILTERS.map((tag) => {
               const active = genreFilter === tag;
@@ -253,14 +299,13 @@ export function PlayView() {
                   key={tag}
                   type="button"
                   onClick={() => setGenreFilter(tag)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
                     active
-                      ? theme.badgeClass
-                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
+                      : 'border-zinc-800/80 bg-zinc-950/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                   }`}
                 >
-                  {tag === 'favorites' && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
-                  <span>{tag === 'favorites' ? t('play.favoritesFilter') : t(`genres.${tag}`)}</span>
+                  {t(`genres.${tag}`)}
                 </button>
               );
             })}
@@ -304,6 +349,8 @@ export function PlayView() {
                   const selected =
                     snap.playVoiceMode === 'preset' && preset.id === activePreset.id;
                   const isFav = favoritePresetIds.includes(preset.id);
+                  const isLoadingHd = snap.hdLoadingPresetId === preset.id;
+                  const isLoadedHd = snap.loadedHdPresetIds.includes(preset.id);
                   return (
                     <div
                       key={preset.id}
@@ -332,6 +379,19 @@ export function PlayView() {
                           {preset.name}
                         </span>
                         <div className="flex shrink-0 items-center gap-1">
+                          {preset.isHdSample && (
+                            <span
+                              className={`rounded px-1 text-[8px] font-black uppercase ${
+                                isLoadingHd
+                                  ? 'animate-pulse bg-amber-400/25 text-amber-300'
+                                  : isLoadedHd
+                                    ? 'bg-emerald-500/25 text-emerald-300'
+                                    : 'bg-cyan-500/20 text-cyan-300'
+                              }`}
+                            >
+                              {isLoadingHd ? 'HD...' : isLoadedHd ? 'HD ✓' : 'HD'}
+                            </span>
+                          )}
                           {preset.engine === 'drums' && (
                             <Drum className="h-3 w-3 text-rose-400" />
                           )}

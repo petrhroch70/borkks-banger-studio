@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { STARTER_PRESETS } from '../audio/PresetRegistry';
+import { FREE_VST_CATALOG } from '../plugins/freeVstCatalog';
 import { BUILTIN_WAM2_MODULES, HybridPluginHostAdapter } from '../plugins/WebPluginHost';
 
 describe('HybridPluginHostAdapter (WAM2 + Native VST3/CLAP bridge)', () => {
-  it('exposes 5 built-in WAM2 insert modules and registers external WAM2 URLs', async () => {
+  it('exposes 8 built-in WAM2 insert modules, 15 Free VST3 entries, and 100+ sound bank presets', async () => {
     const host = new HybridPluginHostAdapter();
-    expect(BUILTIN_WAM2_MODULES).toHaveLength(5);
+    expect(BUILTIN_WAM2_MODULES).toHaveLength(8);
+    expect(FREE_VST_CATALOG).toHaveLength(15);
+    expect(STARTER_PRESETS.length).toBeGreaterThanOrEqual(105);
+    expect(STARTER_PRESETS.filter((p) => p.isHdSample).length).toBe(42);
 
     const list = await host.scanPlugins();
-    expect(list.length).toBeGreaterThanOrEqual(5);
+    expect(list.length).toBeGreaterThanOrEqual(8);
     expect(list.some((p) => p.id === 'wam2-metal-amp')).toBe(true);
+    expect(list.some((p) => p.id === 'wam2-studio-eq3')).toBe(true);
 
     const ext = host.registerExternalWam2Url('Custom Reverb', 'https://example.com/wam2/reverb.js');
     expect(ext.format).toBe('wam2');

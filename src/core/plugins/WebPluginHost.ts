@@ -78,6 +78,39 @@ export const BUILTIN_WAM2_MODULES: readonly BuiltinWam2ModuleDef[] = [
       { id: 'mix', name: 'Mix', min: 0, max: 1, value: 0.7 },
     ],
   },
+  {
+    id: 'wam2-vintage-phaser',
+    name: 'Vintage 6-Stage Phaser',
+    vendor: 'BBS WAM2 Audio',
+    category: 'effect',
+    params: [
+      { id: 'rate', name: 'Rate', min: 0, max: 1, value: 0.4 },
+      { id: 'depth', name: 'Depth', min: 0, max: 1, value: 0.65 },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, value: 0.6 },
+    ],
+  },
+  {
+    id: 'wam2-stereo-tremolo',
+    name: 'Stereo Tremolo / Rotary',
+    vendor: 'BBS WAM2 Audio',
+    category: 'effect',
+    params: [
+      { id: 'rate', name: 'Speed', min: 0, max: 1, value: 0.45 },
+      { id: 'depth', name: 'Depth', min: 0, max: 1, value: 0.7 },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, value: 0.65 },
+    ],
+  },
+  {
+    id: 'wam2-studio-eq3',
+    name: 'Studio 3-Band Mastering EQ',
+    vendor: 'BBS WAM2 Audio',
+    category: 'effect',
+    params: [
+      { id: 'low', name: 'Low', min: 0, max: 1, value: 0.55 },
+      { id: 'mid', name: 'Mid', min: 0, max: 1, value: 0.5 },
+      { id: 'high', name: 'High', min: 0, max: 1, value: 0.58 },
+    ],
+  },
 ];
 
 export interface PluginParameterChangeCallback {
