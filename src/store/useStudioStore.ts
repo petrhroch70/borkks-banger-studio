@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { LearnSong } from '../assets/songs/types';
+import type { OneShotFxKind } from '../assets/sounds/oneShotFx';
 import type { StudioQuantizeMode, StudioTrack } from '../core/audio/StudioEngine';
 import type {
   AudioPresetDefinition,
@@ -49,7 +50,10 @@ interface StudioStoreState {
   dismissBluetoothNotice: () => void;
   getSpectrumLevels: (barCount?: number) => number[];
   getWaveformSamples: () => number[];
-  setPlayVoiceMode: (mode: 'preset' | 'franken') => void;
+  setPlayVoiceMode: (mode: 'preset' | 'franken' | 'sf2') => void;
+  triggerOneShotFx: (kind: OneShotFxKind) => Promise<void>;
+  playCalibrationPulse: () => Promise<void>;
+  activateSoundFont: (sf2Id: string, sampleIndex?: number) => Promise<boolean>;
   selectFrankenChassis: (chassis: FrankenChassisId) => void;
   loadFrankenPatch: (patch: FrankenPatch, switchToFrankenVoice?: boolean) => void;
   updateFrankenPatch: (updater: (current: FrankenPatch) => FrankenPatch, recordHistory?: boolean) => void;
@@ -202,6 +206,9 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   getWaveformSamples: () => getStudioRuntime().getWaveformSamples(),
 
   setPlayVoiceMode: (mode) => getStudioRuntime().setPlayVoiceMode(mode),
+  triggerOneShotFx: (kind) => getStudioRuntime().triggerOneShotFx(kind),
+  playCalibrationPulse: () => getStudioRuntime().playCalibrationPulse(),
+  activateSoundFont: (sf2Id, idx) => getStudioRuntime().activateSoundFont(sf2Id, idx),
 
   selectFrankenChassis: (chassis) => getStudioRuntime().selectFrankenChassis(chassis),
 

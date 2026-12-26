@@ -28,6 +28,8 @@ export function SoundHubView() {
   const devUnlockAll = useStudioStore((s) => s.devUnlockAll);
   const installSoundHubPack = useStudioStore((s) => s.installSoundHubPack);
   const loadSoundFont = useStudioStore((s) => s.loadSoundFont);
+  const activateSoundFont = useStudioStore((s) => s.activateSoundFont);
+  const setActiveSection = useStudioStore((s) => s.setActiveSection);
   const loadMicSampleFile = useStudioStore((s) => s.loadMicSampleFile);
   const enableMicChromaticMode = useStudioStore((s) => s.enableMicChromaticMode);
 
@@ -214,9 +216,23 @@ export function SoundHubView() {
                     className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2"
                   >
                     <span className="font-bold text-zinc-100">{sf.bankName}</span>
-                    <span className="font-mono text-[10px] text-zinc-400">
-                      {sf.soundEngine} • {(sf.sizeBytes / 1024).toFixed(0)} KB
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-zinc-400">
+                        {sf.soundEngine} • {(sf.sizeBytes / 1024).toFixed(0)} KB
+                        {sf.sampleCount ? ` • ${sf.sampleCount} smp` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void activateSoundFont(sf.id, 0).then((ok) => {
+                            if (ok) setActiveSection('play');
+                          });
+                        }}
+                        className="rounded-md bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/30"
+                      >
+                        {t('soundhub.playSf2')}
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

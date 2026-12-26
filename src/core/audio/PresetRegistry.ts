@@ -1,29 +1,10 @@
-import type { AudioPresetDefinition, DrumPadSpec } from './types';
+import { CLASSIC_METAL_KIT_PADS, SEVEN_DRUM_KITS } from '../../assets/sounds/drumKits';
+import { EXTENDED_PRESETS } from '../../assets/sounds/extendedPresets';
+import type { AudioPresetDefinition } from './types';
 
-function makeDrumPads(labels: readonly [string, string, string, string, string, string, string, string, string, string]): DrumPadSpec[] {
-  return [
-    { note: 36, name: labels[0], shortLabel: labels[0], kind: 'kick' },
-    { note: 35, name: labels[1], shortLabel: labels[1], kind: 'kick' },
-    { note: 38, name: labels[2], shortLabel: labels[2], kind: 'snare' },
-    { note: 40, name: labels[3], shortLabel: labels[3], kind: 'snare' },
-    { note: 42, name: labels[4], shortLabel: labels[4], kind: 'hihatClosed' },
-    { note: 46, name: labels[5], shortLabel: labels[5], kind: 'hihatOpen' },
-    { note: 45, name: labels[6], shortLabel: labels[6], kind: 'tomLow' },
-    { note: 48, name: labels[7], shortLabel: labels[7], kind: 'tomHigh' },
-    { note: 49, name: labels[8], shortLabel: labels[8], kind: 'crash' },
-    { note: 51, name: labels[9], shortLabel: labels[9], kind: 'ride' },
-  ];
-}
+export { CLASSIC_METAL_KIT_PADS };
 
-export const CLASSIC_METAL_KIT_PADS = makeDrumPads([
-  'KICK L', 'KICK R', 'SNARE', 'RIM', 'HH CL', 'HH OP', 'TOM LO', 'TOM HI', 'CRASH', 'RIDE',
-]);
-
-/**
- * Expanded Phase 1B preset bank: 32 melodic instruments + 5 procedural drum kits = 37 playable sounds.
- * Subtitles use i18next keys so CZ/EN switching is 100% consistent.
- */
-export const STARTER_PRESETS: readonly AudioPresetDefinition[] = [
+const BASE_MELODIC_PRESETS: readonly AudioPresetDefinition[] = [
   // --- Piana & Herní atmosféra (7) ---
   {
     id: 'grand-piano',
@@ -552,58 +533,15 @@ export const STARTER_PRESETS: readonly AudioPresetDefinition[] = [
       volumeDb: -6,
     },
   },
+];
 
-  // --- 5 Procedurálních bicích sad ---
-  {
-    id: 'classic-metal-kit',
-    name: 'Classic Metal Kit',
-    subtitleKey: 'presetSubs.classic-metal-kit',
-    category: 'drums',
-    tags: ['Metal', 'Rock', 'Punk'],
-    engine: 'drums',
-    accentColor: '#ef4444',
-    drumPads: CLASSIC_METAL_KIT_PADS,
-  },
-  {
-    id: 'numetal-industrial-kit',
-    name: 'Nu-Metal / Industrial Kit',
-    subtitleKey: 'presetSubs.numetal-industrial-kit',
-    category: 'drums',
-    tags: ['Nu-Metal', 'Metal'],
-    engine: 'drums',
-    accentColor: '#f97316',
-    drumPads: makeDrumPads(['SUB KCK', 'IND KCK', 'CLANG', 'SNARE', 'METAL HH', 'OPEN HH', 'LOW TOM', 'MID TOM', 'SMASH', 'BELL']),
-  },
-  {
-    id: 'grunge-hardrock-kit',
-    name: 'Grunge / Hard Rock Kit',
-    subtitleKey: 'presetSubs.grunge-hardrock-kit',
-    category: 'drums',
-    tags: ['Grunge', 'Rock'],
-    engine: 'drums',
-    accentColor: '#d97706',
-    drumPads: makeDrumPads(['ROOM KCK', 'KICK 2', 'FAT SNR', 'RIMSHOT', 'HAT CL', 'HAT OP', 'FLR TOM', 'RCK TOM', 'CRASH', 'RIDE']),
-  },
-  {
-    id: 'fast-punk-kit',
-    name: 'Fast Punk Kit',
-    subtitleKey: 'presetSubs.fast-punk-kit',
-    category: 'drums',
-    tags: ['Punk', 'Rock'],
-    engine: 'drums',
-    accentColor: '#ec4899',
-    drumPads: makeDrumPads(['PUNK KCK', 'DBL KCK', 'CRACK', 'RIM', 'FAST HH', 'TRASH HH', 'TOM 1', 'TOM 2', 'CRASH', 'RIDE']),
-  },
-  {
-    id: 'chiptune-8bit-kit',
-    name: '8-Bit Chiptune Kit',
-    subtitleKey: 'presetSubs.chiptune-8bit-kit',
-    category: 'drums',
-    tags: ['Game OST', 'Punk'],
-    engine: 'drums',
-    accentColor: '#facc15',
-    drumPads: makeDrumPads(['8B KICK', 'LO KICK', 'NOISE SN', 'BLIP', 'TICK', 'PSSSH', 'LO BLIP', 'HI BLIP', 'ZAP', 'COIN']),
-  },
+/**
+ * Complete built-in Phase 5 sound bank: 56 melodic presets + 7 full 16-pad drum kits = 63 sounds.
+ */
+export const STARTER_PRESETS: readonly AudioPresetDefinition[] = [
+  ...BASE_MELODIC_PRESETS,
+  ...EXTENDED_PRESETS,
+  ...SEVEN_DRUM_KITS,
 ];
 
 export class PresetRegistry {

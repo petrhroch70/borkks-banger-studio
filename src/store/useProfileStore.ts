@@ -60,6 +60,7 @@ export interface UserProfile {
   favoriteGenres: string[];
   xp: number;
   rank: string;
+  latencyOffsetMs?: number;
 }
 
 export const DEFAULT_BORKK_PROFILE: UserProfile = {
@@ -89,6 +90,7 @@ interface ProfileStoreState {
   setActiveProfile: (id: string) => Promise<void>;
   createProfile: (name: string, accent?: AccentThemeId) => Promise<void>;
   updateActiveAccent: (accent: AccentThemeId) => Promise<void>;
+  updateLatencyOffsetMs: (ms: number) => Promise<void>;
   toggleFavoriteGenre: (genre: string) => Promise<void>;
 }
 
@@ -163,6 +165,19 @@ export const useProfileStore = create<ProfileStoreState>((set, get) => ({
   updateActiveAccent: async (accent: AccentThemeId) => {
     const { profiles, activeProfileId } = get();
     const nextProfiles = profiles.map((p) => (p.id === activeProfileId ? { ...p, accent } : p));
+    set({ profiles: nextProfiles });
+    await getStudioRuntime().storage.set<PersistedProfileState>(STORAGE_NS, STORAGE_KEY, {
+      profiles: nextProfiles,
+      activeProfileId,
+    });
+  },
+
+  updateLatencyOffsetMs: async (ms: number) => {
+    const { profiles, activeProfileId } = get();
+    const safe = Math.max(-150, Math.min(250, Math.round(ms)));
+    const nextProfiles = profiles.map((p) =>
+      p.id === activeProfileId ? { ...p, latencyOffsetMs: safe } : p
+    );
     set({ profiles: nextProfiles });
     await getStudioRuntime().storage.set<PersistedProfileState>(STORAGE_NS, STORAGE_KEY, {
       profiles: nextProfiles,

@@ -118,12 +118,12 @@
 - [x] Instalace `vitest` a skripty `npm test` / `npm run test:watch`
 - [x] Unit testy `src/core/__tests__/`: `launchpadSysEx`, `patchCard`, `frankensoundMutator`, `gamification`, `featureGate`, `localesParity`
 
-## Milník M8 — Kompletní 60+ zvuková banka, reálný `.sf2` parser & kalibrace latence
-- [ ] 60+ hudebně vyladěných presetů napříč kategoriemi (Piana 10+, Kytary/Basy 10+, Pixel/Synthy 14+, Orchestr 6+, další do 60+)
-- [ ] 7 kompletních bicích sad po 16 padech
-- [ ] 20+ procedurálních One-Shot FX & Samplů (hratelných v PLAY i STUDIO)
-- [ ] Plný RIFF/`sfbk` `.sf2` binární parser (`phdr`, `shdr`, lazy `sdta/smpl` -> `AudioBuffer` / `Tone.Sampler`) + unit test
-- [ ] Průvodce kalibrací zvuku a latence (Tap Calibration, kompenzace ms pro LEARN, detekce > 60 ms Bluetooth)
+## Milník M8 — Kompletní 60+ zvuková banka, reálný `.sf2` parser & kalibrace latence (DOKONČENO)
+- [x] 63 vestavěných presetů & bicích sad (56 melodických napříč všemi kategoriemi + 7 sad po 16 padech)
+- [x] 7 kompletních bicích sad po 16 padech (`src/assets/sounds/drumKits.ts`)
+- [x] 20 procedurálních One-Shot FX & Samplů (`src/assets/sounds/oneShotFx.ts`, hratelných přímo v PLAY)
+- [x] Plný RIFF/`sfbk` `.sf2` binární parser (`phdr`, `shdr`, lazy `sdta/smpl` -> `AudioBuffer` / `Tone.Sampler`) + unit test `soundFontParser.test.ts`
+- [x] Průvodce kalibrací zvuku a latence (`LatencyCalibrationModal`, kompenzace ms v profilu, detekce > 60 ms Bluetooth)
 
 ## Milník M9 — Desktopové jádro Tauri v2 (nativní FS, ikony, ErrorBoundary, Autosave)
 - [ ] `TauriStorageAdapter` s detekcí `isTauriEnv()` a nativními file dialogy

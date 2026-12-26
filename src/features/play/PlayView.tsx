@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ONE_SHOT_FX_BANK } from '../../assets/sounds/oneShotFx';
 import { detectChordName, isNoteInScale, SCALES } from '../../core/audio/musicTheory';
 import type { FxModuleId, PresetGenreTag } from '../../core/audio/types';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
@@ -57,6 +58,7 @@ export function PlayView() {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [genreFilter, setGenreFilter] = useState<'all' | PresetGenreTag>('all');
+  const [padStripMode, setPadStripMode] = useState<'pads' | 'oneshots'>('pads');
 
   const presets = useStudioStore((s) => s.presets);
   const jamLoops = useStudioStore((s) => s.jamLoops);
@@ -72,6 +74,7 @@ export function PlayView() {
   const noteOn = useStudioStore((s) => s.noteOn);
   const noteOff = useStudioStore((s) => s.noteOff);
   const padTrigger = useStudioStore((s) => s.padTrigger);
+  const triggerOneShotFx = useStudioStore((s) => s.triggerOneShotFx);
   const setPitchBend = useStudioStore((s) => s.setPitchBend);
   const setModWheel = useStudioStore((s) => s.setModWheel);
   const setFxEnabled = useStudioStore((s) => s.setFxEnabled);
@@ -592,50 +595,90 @@ export function PlayView() {
           </div>
         </div>
 
-        {/* Compact 8-16 Quick RGB Pads */}
-        <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5">
-          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-            {t('play.padsTitle')}:
-          </span>
-          <div className="grid flex-1 grid-cols-8 gap-1.5 sm:grid-cols-16">
-            {Array.from({ length: 16 }, (_, idx) => {
-              const row = Math.floor(idx / 8);
-              const col = idx % 8;
-              const drumPad = activePreset.drumPads?.[idx % Math.max(1, activePreset.drumPads.length)];
-              const mappedNote = 36 + idx;
-              const active = activeNotesSet.has(mappedNote);
-              const padColors = ['#22d3ee', '#38bdf8', '#a855f7', '#f43f5e', '#f97316', '#facc15', '#4ade80', '#ec4899'];
-              const padColor = padColors[col] ?? '#22d3ee';
-
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onPointerDown={() => void padTrigger(row, col, true)}
-                  onPointerUp={() => void padTrigger(row, col, false)}
-                  onPointerLeave={() => {
-                    if (active) void padTrigger(row, col, false);
-                  }}
-                  className={`rounded-md border px-1 py-1.5 text-center text-[9px] font-bold transition ${
-                    active
-                      ? 'scale-[0.96] text-zinc-950'
-                      : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                  }`}
-                  style={
-                    active
-                      ? { backgroundColor: padColor, borderColor: padColor, boxShadow: `0 0 10px ${padColor}` }
-                      : { borderBottomColor: `${padColor}88`, borderBottomWidth: 2 }
-                  }
-                >
-                  <div className="truncate">
-                    {activePreset.engine === 'drums' && drumPad && idx < 10
-                      ? drumPad.shortLabel
-                      : `P${idx + 1}`}
-                  </div>
-                </button>
-              );
-            })}
+        {/* Compact 16 Quick RGB Pads OR 20 Procedural One-Shot FX */}
+        <div className="mt-2.5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPadStripMode('pads')}
+                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  padStripMode === 'pads'
+                    ? theme.badgeClass
+                    : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {t('play.padsTitle')} (16)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPadStripMode('oneshots')}
+                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  padStripMode === 'oneshots'
+                    ? theme.badgeClass
+                    : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {t('play.oneShotsTitle')} (20)
+              </button>
+            </div>
           </div>
+
+          {padStripMode === 'pads' ? (
+            <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-16">
+              {Array.from({ length: 16 }, (_, idx) => {
+                const row = Math.floor(idx / 8);
+                const col = idx % 8;
+                const drumPad = activePreset.drumPads?.[idx % Math.max(1, activePreset.drumPads.length)];
+                const mappedNote = 36 + idx;
+                const active = activeNotesSet.has(mappedNote);
+                const padColors = ['#22d3ee', '#38bdf8', '#a855f7', '#f43f5e', '#f97316', '#facc15', '#4ade80', '#ec4899'];
+                const padColor = padColors[col] ?? '#22d3ee';
+
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onPointerDown={() => void padTrigger(row, col, true)}
+                    onPointerUp={() => void padTrigger(row, col, false)}
+                    onPointerLeave={() => {
+                      if (active) void padTrigger(row, col, false);
+                    }}
+                    className={`rounded-md border px-1 py-1.5 text-center text-[9px] font-bold transition ${
+                      active
+                        ? 'scale-[0.96] text-zinc-950'
+                        : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: padColor, borderColor: padColor, boxShadow: `0 0 10px ${padColor}` }
+                        : { borderBottomColor: `${padColor}88`, borderBottomWidth: 2 }
+                    }
+                  >
+                    <div className="truncate">
+                      {activePreset.engine === 'drums' && drumPad
+                        ? drumPad.shortLabel
+                        : `P${idx + 1}`}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5 lg:grid-cols-10">
+              {ONE_SHOT_FX_BANK.map((fx) => (
+                <button
+                  key={fx.id}
+                  type="button"
+                  onPointerDown={() => void triggerOneShotFx(fx.id)}
+                  className="rounded-md border border-zinc-800 bg-zinc-950 px-1.5 py-1.5 text-center text-[9px] font-bold text-zinc-200 transition hover:bg-zinc-800 active:scale-95"
+                  style={{ borderBottomColor: fx.color, borderBottomWidth: 2 }}
+                >
+                  <div className="truncate">{t(fx.labelKey)}</div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

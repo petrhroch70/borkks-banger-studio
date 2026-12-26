@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import type { OneShotFxKind } from '../../assets/sounds/oneShotFx';
 import { FrankenSynthEngine } from '../frankensound/FrankenSynthEngine';
 import type { FrankenPatch } from '../frankensound/types';
 import { FxRack } from './FxRack';
@@ -144,10 +145,14 @@ export class AudioEngine {
   private presetFilter: Tone.Filter | null = null;
   private standardSynth: Tone.PolySynth<Tone.Synth> | null = null;
   private fmSynth: Tone.PolySynth<Tone.FMSynth> | null = null;
+  private sf2Sampler: Tone.Sampler | null = null;
+  private activeSf2Name: string | null = null;
+  private fxSynth: Tone.Synth | null = null;
+  private fxNoise: Tone.NoiseSynth | null = null;
   private drumBank: DrumVoiceBank | null = null;
 
   private unlocked = false;
-  private playVoiceMode: 'preset' | 'franken' = 'preset';
+  private playVoiceMode: 'preset' | 'franken' | 'sf2' = 'preset';
   private activePreset: AudioPresetDefinition;
   private pendingFrankenPatch: FrankenPatch | null = null;
   private pendingCustomSample: AudioBuffer | null = null;
@@ -188,14 +193,155 @@ export class AudioEngine {
     return this.activePreset;
   }
 
-  getPlayVoiceMode(): 'preset' | 'franken' {
+  getPlayVoiceMode(): 'preset' | 'franken' | 'sf2' {
     return this.playVoiceMode;
   }
 
-  setPlayVoiceMode(mode: 'preset' | 'franken'): void {
+  setPlayVoiceMode(mode: 'preset' | 'franken' | 'sf2'): void {
     if (this.playVoiceMode === mode) return;
     this.releaseAllNotes();
     this.playVoiceMode = mode;
+  }
+
+  getActiveSf2Name(): string | null {
+    return this.activeSf2Name;
+  }
+
+  /** Lazily decode an .sf2 sample zone from sdta/smpl into a playable 61-key Tone.Sampler. */
+  activateSoundFontSample(sf2Id: string, sampleIndex = 0): boolean {
+    this.ensureGraph();
+    const zone = this.soundFonts.extractSampleZone(sf2Id, sampleIndex);
+    if (!zone || !this.fxRack) return false;
+
+    const rawCtx = Tone.getContext().rawContext;
+    const audioBuf = rawCtx.createBuffer(1, zone.pcm.length, zone.sampleRate);
+    audioBuf.getChannelData(0).set(zone.pcm);
+
+    if (this.sf2Sampler) {
+      this.sf2Sampler.releaseAll();
+      this.sf2Sampler.dispose();
+    }
+    const rootName = Tone.Frequency(zone.rootPitch, 'midi').toNote();
+    const toneBuf = new Tone.ToneAudioBuffer(audioBuf);
+    this.sf2Sampler = new Tone.Sampler({
+      urls: { [rootName]: toneBuf },
+    }).connect(this.fxRack.input);
+    this.activeSf2Name = zone.name;
+    this.playVoiceMode = 'sf2';
+    return true;
+  }
+
+  /** Plays a short crisp pulse for the Tap Latency Calibration Wizard. */
+  playCalibrationPulse(): void {
+    if (!this.unlocked) return;
+    this.ensureGraph();
+    this.fxSynth?.triggerAttackRelease('C6', '32n', Tone.now(), 0.75);
+  }
+
+  /** Synthesizes one of 20 procedural One-Shot FX routed safely before Tone.Limiter(-1). */
+  triggerOneShotFx(kind: OneShotFxKind): void {
+    if (!this.unlocked) return;
+    this.ensureGraph();
+    const now = Tone.now();
+    const synth = this.fxSynth;
+    const noise = this.fxNoise;
+    if (!synth || !noise) return;
+
+    switch (kind) {
+      case 'riser':
+        synth.oscillator.type = 'sawtooth';
+        synth.triggerAttack(180, now, 0.7);
+        synth.frequency.exponentialRampToValueAtTime(1800, now + 0.9);
+        synth.triggerRelease(now + 0.95);
+        break;
+      case 'bassDrop':
+      case 'subDrop':
+        synth.oscillator.type = 'sine';
+        synth.triggerAttack(kind === 'subDrop' ? 110 : 150, now, 0.95);
+        synth.frequency.exponentialRampToValueAtTime(32, now + 0.75);
+        synth.triggerRelease(now + 0.8);
+        break;
+      case 'scratch':
+        synth.oscillator.type = 'sawtooth';
+        synth.triggerAttack(420, now, 0.75);
+        synth.frequency.linearRampToValueAtTime(1100, now + 0.08);
+        synth.frequency.linearRampToValueAtTime(240, now + 0.18);
+        synth.triggerRelease(now + 0.22);
+        break;
+      case 'horrorScreech':
+        synth.oscillator.type = 'square';
+        synth.triggerAttack(1480, now, 0.6);
+        synth.frequency.linearRampToValueAtTime(2150, now + 0.25);
+        synth.frequency.linearRampToValueAtTime(920, now + 0.55);
+        synth.triggerRelease(now + 0.6);
+        noise.triggerAttackRelease('4n', now, 0.45);
+        break;
+      case 'staticBurst':
+      case 'vinylCrackle':
+        noise.triggerAttackRelease(kind === 'vinylCrackle' ? '32n' : '8n', now, 0.7);
+        break;
+      case 'coin8bit':
+        synth.oscillator.type = 'square';
+        synth.triggerAttackRelease('B5', '32n', now, 0.75);
+        synth.triggerAttackRelease('E6', '8n', now + 0.07, 0.75);
+        break;
+      case 'laser8bit':
+        synth.oscillator.type = 'square';
+        synth.triggerAttack(1600, now, 0.7);
+        synth.frequency.exponentialRampToValueAtTime(160, now + 0.18);
+        synth.triggerRelease(now + 0.2);
+        break;
+      case 'powerUp8bit':
+        synth.oscillator.type = 'square';
+        [523, 659, 784, 1046].forEach((f, idx) => {
+          synth.triggerAttackRelease(f, '32n', now + idx * 0.06, 0.7);
+        });
+        break;
+      case 'gameOver':
+        synth.oscillator.type = 'square';
+        [440, 392, 349, 293].forEach((f, idx) => {
+          synth.triggerAttackRelease(f, '16n', now + idx * 0.12, 0.7);
+        });
+        break;
+      case 'bossHit':
+      case 'cinematicBoom':
+        synth.oscillator.type = 'triangle';
+        synth.triggerAttack(120, now, 0.95);
+        synth.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+        synth.triggerRelease(now + 0.5);
+        noise.triggerAttackRelease('8n', now, 0.65);
+        break;
+      case 'glitchStutter':
+        synth.oscillator.type = 'square';
+        for (let i = 0; i < 5; i += 1) {
+          synth.triggerAttackRelease(300 + i * 190, '64n', now + i * 0.045, 0.65);
+        }
+        break;
+      case 'reverseCrash':
+        noise.triggerAttackRelease('2n', now, 0.6);
+        break;
+      case 'vocalYeah':
+      case 'vocalHey':
+        synth.oscillator.type = 'sawtooth';
+        synth.triggerAttack(kind === 'vocalYeah' ? 280 : 390, now, 0.7);
+        synth.frequency.linearRampToValueAtTime(kind === 'vocalYeah' ? 340 : 310, now + 0.2);
+        synth.triggerRelease(now + 0.28);
+        break;
+      case 'cyberAlarm':
+        synth.oscillator.type = 'sawtooth';
+        synth.triggerAttackRelease(880, '16n', now, 0.65);
+        synth.triggerAttackRelease(660, '16n', now + 0.14, 0.65);
+        break;
+      case 'industrialClang':
+        this.drumBank?.crash.triggerAttackRelease('4n', now, 0.9);
+        break;
+      case 'airhorn':
+        synth.oscillator.type = 'sawtooth';
+        synth.triggerAttackRelease('G4', '16n', now, 0.8);
+        synth.triggerAttackRelease('G4', '16n', now + 0.11, 0.8);
+        synth.triggerAttackRelease('G4', '4n', now + 0.22, 0.85);
+        break;
+    }
   }
 
   applyFrankenPatch(patch: FrankenPatch): void {
@@ -265,6 +411,11 @@ export class AudioEngine {
       return;
     }
 
+    if (this.playVoiceMode === 'sf2' && this.sf2Sampler) {
+      this.sf2Sampler.triggerAttack(midiToFrequency(midiNote), Tone.now(), safeVel);
+      return;
+    }
+
     if (this.activePreset.engine === 'drums') {
       this.triggerDrumNote(midiNote, safeVel);
       return;
@@ -284,6 +435,11 @@ export class AudioEngine {
 
     if (this.playVoiceMode === 'franken') {
       this.frankenSynth?.noteOff(midiNote);
+      return;
+    }
+
+    if (this.playVoiceMode === 'sf2' && this.sf2Sampler) {
+      this.sf2Sampler.triggerRelease(midiToFrequency(midiNote), Tone.now());
       return;
     }
 
@@ -478,6 +634,9 @@ export class AudioEngine {
     this.auxSynth?.dispose();
     this.standardSynth?.dispose();
     this.fmSynth?.dispose();
+    this.sf2Sampler?.dispose();
+    this.fxSynth?.dispose();
+    this.fxNoise?.dispose();
     this.drumBank?.dispose();
     this.presetFilter?.dispose();
     this.fxRack?.dispose();
@@ -491,6 +650,9 @@ export class AudioEngine {
     this.auxSynth = null;
     this.standardSynth = null;
     this.fmSynth = null;
+    this.sf2Sampler = null;
+    this.fxSynth = null;
+    this.fxNoise = null;
     this.drumBank = null;
     this.presetFilter = null;
     this.fxRack = null;
@@ -558,6 +720,18 @@ export class AudioEngine {
 
     this.drumBank = createDrumVoiceBank();
     this.drumBank.output.connect(this.fxRack.input);
+
+    this.fxSynth = new Tone.Synth({
+      oscillator: { type: 'sawtooth' },
+      envelope: { attack: 0.005, decay: 0.25, sustain: 0.5, release: 0.2 },
+      volume: -8,
+    }).connect(this.masterGain);
+
+    this.fxNoise = new Tone.NoiseSynth({
+      noise: { type: 'white' },
+      envelope: { attack: 0.004, decay: 0.25, sustain: 0.1 },
+      volume: -10,
+    }).connect(this.masterGain);
 
     this.jamCompanion = new JamCompanion();
     this.jamCompanion.output.connect(this.masterGain);

@@ -107,6 +107,8 @@ export interface SoundFontMetadata {
   sizeBytes: number;
   isValidSf2: boolean;
   loadedAt: number;
+  presetCount?: number;
+  sampleCount?: number;
 }
 
 export interface SoundFontLoader {

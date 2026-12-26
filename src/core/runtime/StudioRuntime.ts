@@ -1,4 +1,5 @@
 import type { LearnSong } from '../../assets/songs/types';
+import type { OneShotFxKind } from '../../assets/sounds/oneShotFx';
 import { AudioEngine } from '../audio/AudioEngine';
 import { MicSampler, type MicSamplerState } from '../audio/MicSampler';
 import {
@@ -76,7 +77,8 @@ export interface StudioRuntimeSnapshot {
   jamPlaying: boolean;
   jamStep: number;
   loadedSoundFonts: SoundFontMetadata[];
-  playVoiceMode: 'preset' | 'franken';
+  playVoiceMode: 'preset' | 'franken' | 'sf2';
+  activeSf2Name: string | null;
   activeFrankenPatch: FrankenPatch;
   userFrankenPatches: FrankenPatch[];
   canUndoFranken: boolean;
@@ -260,6 +262,7 @@ export class StudioRuntime {
       jamStep: this.jamStep,
       loadedSoundFonts: this.audio.soundFonts.getLoadedSoundFonts(),
       playVoiceMode: this.audio.getPlayVoiceMode(),
+      activeSf2Name: this.audio.getActiveSf2Name(),
       activeFrankenPatch: structuredClone(this.activeFrankenPatch),
       userFrankenPatches: structuredClone(this.userFrankenPatches),
       canUndoFranken: this.frankenHistory.canUndo(),
@@ -322,12 +325,29 @@ export class StudioRuntime {
     return FACTORY_FRANKEN_PATCHES;
   }
 
-  setPlayVoiceMode(mode: 'preset' | 'franken'): void {
+  setPlayVoiceMode(mode: 'preset' | 'franken' | 'sf2'): void {
     this.audio.setPlayVoiceMode(mode);
     if (mode === 'franken') {
       this.audio.applyFrankenPatch(this.activeFrankenPatch);
     }
     this.emitSnapshot();
+  }
+
+  async triggerOneShotFx(kind: OneShotFxKind): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.audio.triggerOneShotFx(kind);
+  }
+
+  async playCalibrationPulse(): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.audio.playCalibrationPulse();
+  }
+
+  async activateSoundFont(sf2Id: string, sampleIndex = 0): Promise<boolean> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    const ok = this.audio.activateSoundFontSample(sf2Id, sampleIndex);
+    this.emitSnapshot();
+    return ok;
   }
 
   selectFrankenChassis(chassis: FrankenChassisId): void {

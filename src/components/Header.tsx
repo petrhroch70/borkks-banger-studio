@@ -2,6 +2,7 @@ import {
   Disc3,
   Film,
   FlaskConical,
+  Gauge,
   GraduationCap,
   Keyboard,
   Package,
@@ -16,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore, type AppSectionId } from '../store/useStudioStore';
 import { BangerReelModal } from './BangerReelModal';
+import { LatencyCalibrationModal } from './LatencyCalibrationModal';
 import { SpectrumVisualizer } from './SpectrumVisualizer';
 
 const NAV_ITEMS: ReadonlyArray<{
@@ -34,6 +36,7 @@ const NAV_ITEMS: ReadonlyArray<{
 export function Header() {
   const { t, i18n } = useTranslation();
   const [reelModalOpen, setReelModalOpen] = useState(false);
+  const [calibModalOpen, setCalibModalOpen] = useState(false);
   const activeSection = useStudioStore((s) => s.activeSection);
   const setActiveSection = useStudioStore((s) => s.setActiveSection);
   const audioUnlocked = useStudioStore((s) => s.snapshot.audioUnlocked);
@@ -101,6 +104,16 @@ export function Header() {
         {/* Controls: Visualizer, Banger Reel, EN studio terms (CZ only), Virtual MIDI, Language, Audio Unlock */}
         <div className="flex items-center gap-1.5">
           <SpectrumVisualizer color={theme.hex} barCount={12} />
+
+          <button
+            type="button"
+            onClick={() => setCalibModalOpen(true)}
+            title={t('calibration.title')}
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-bold text-zinc-300 transition hover:border-cyan-400 hover:text-white"
+          >
+            <Gauge className="h-3.5 w-3.5 text-cyan-400" />
+            <span className="hidden xl:inline">{activeProfile.latencyOffsetMs ?? 0}ms</span>
+          </button>
 
           <button
             type="button"
@@ -179,6 +192,7 @@ export function Header() {
         </div>
       </div>
       <BangerReelModal open={reelModalOpen} onClose={() => setReelModalOpen(false)} />
+      <LatencyCalibrationModal open={calibModalOpen} onClose={() => setCalibModalOpen(false)} />
     </header>
   );
 }
