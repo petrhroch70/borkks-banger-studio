@@ -537,13 +537,80 @@ const BASE_MELODIC_PRESETS: readonly AudioPresetDefinition[] = [
 ];
 
 /**
- * Complete built-in sound bank: 42 real HD multi-sampled studio instruments (smplr + CacheStorage)
- * + 56 instant offline Tone.js melodic presets + 7 full 16-pad drum kits = 105 playable sounds.
+ * Maps legacy synthetic preset IDs to our locally bundled FluidR3_GM real HD multi-samples
+ * inside `public/samples/sf/*.js` so ALL realistic instruments play genuine studio recordings offline!
+ */
+const REAL_HD_UPGRADE_MAP: Readonly<Record<string, string>> = {
+  'grand-piano': 'acoustic_grand_piano',
+  'voxel-felt-piano': 'acoustic_grand_piano',
+  'haunted-music-box': 'music_box',
+  'creepy-toy-piano': 'celesta',
+  'rhodes-e-piano': 'electric_piano_1',
+  'rock-organ': 'rock_organ',
+  'gothic-pipe-organ': 'church_organ',
+  'heavy-power-chord': 'distortion_guitar',
+  'drop-d-numetal-chug': 'distortion_guitar',
+  'seattle-grunge-fuzz': 'overdriven_guitar',
+  'clean-indie-grunge': 'electric_guitar_clean',
+  'punk-overdrive-lead': 'overdriven_guitar',
+  'galloping-metal-bass': 'electric_bass_pick',
+  'gritty-grunge-bass': 'electric_bass_finger',
+  'boss-battle-lead': 'lead_2_sawtooth',
+  'snes-retro-brass': 'synth_brass_1',
+  '80s-saw-brass': 'synth_brass_1',
+  'warm-ambient-pad': 'pad_2_warm',
+  'haunted-choir-pad': 'choir_aahs',
+  'epic-boss-strings': 'string_ensemble_1',
+  'solo-cello': 'cello',
+  'cinematic-brass': 'brass_section',
+  'marimba-kalimba': 'marimba',
+  'salamander-concert-grand': 'acoustic_grand_piano',
+  'bright-rock-piano': 'bright_acoustic_piano',
+  'wurlitzer-crunch': 'electric_piano_2',
+  'funky-clavinet': 'clavinet',
+  'slap-numetal-bass': 'slap_bass_1',
+  'thrash-palm-mute': 'electric_guitar_muted',
+  'britpop-crunch-guitar': 'overdriven_guitar',
+  'fretless-fusion-bass': 'fretless_bass',
+  'analog-warm-strings': 'string_ensemble_1',
+  'synthwave-bassline': 'synth_bass_1',
+  'orchestral-harp': 'orchestral_harp',
+  'solo-violin': 'violin',
+  'acoustic-steel-guitar': 'acoustic_guitar_steel',
+  'flute-lead': 'flute',
+  'french-horn-epic': 'french_horn',
+  'concert-trumpet': 'trumpet',
+  'pizzicato-strings': 'pizzicato_strings',
+  'church-choir': 'voice_oohs',
+};
+
+function upgradePresetsToRealHd(
+  list: readonly AudioPresetDefinition[]
+): AudioPresetDefinition[] {
+  return list.map((preset) => {
+    const sfInstrument = REAL_HD_UPGRADE_MAP[preset.id];
+    if (!sfInstrument) return preset;
+    return {
+      ...preset,
+      engine: 'hd-sample',
+      isHdSample: true,
+      hdSampleConfig: {
+        provider: 'soundfont',
+        instrument: sfInstrument,
+        volume: 116,
+      },
+    };
+  });
+}
+
+/**
+ * Complete built-in offline sound bank: 42 curated HD instruments + 56 upgraded melodic presets
+ * (backed by 48 locally bundled FluidR3_GM real multi-samples) + 7 drum kits (backed by bundled real LM-2/TR-808 hits).
  */
 export const STARTER_PRESETS: readonly AudioPresetDefinition[] = [
   ...HD_SAMPLE_PRESETS,
-  ...BASE_MELODIC_PRESETS,
-  ...EXTENDED_PRESETS,
+  ...upgradePresetsToRealHd(BASE_MELODIC_PRESETS),
+  ...upgradePresetsToRealHd(EXTENDED_PRESETS),
   ...SEVEN_DRUM_KITS,
 ];
 

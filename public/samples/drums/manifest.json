@@ -1,0 +1,12 @@
+{
+  "clap808": "/samples/drums/clap808.ogg",
+  "crash": "/samples/drums/crash.ogg",
+  "hihatClosed": "/samples/drums/hihatClosed.ogg",
+  "hihatOpen": "/samples/drums/hihatOpen.ogg",
+  "kick": "/samples/drums/kick.ogg",
+  "ride": "/samples/drums/ride.ogg",
+  "snare": "/samples/drums/snare.ogg",
+  "sub808": "/samples/drums/sub808.ogg",
+  "tomHigh": "/samples/drums/tomHigh.ogg",
+  "tomLow": "/samples/drums/tomLow.ogg"
+}

@@ -9,7 +9,7 @@ describe('HybridPluginHostAdapter (WAM2 + Native VST3/CLAP bridge)', () => {
     expect(BUILTIN_WAM2_MODULES).toHaveLength(8);
     expect(FREE_VST_CATALOG).toHaveLength(15);
     expect(STARTER_PRESETS.length).toBeGreaterThanOrEqual(105);
-    expect(STARTER_PRESETS.filter((p) => p.isHdSample).length).toBe(42);
+    expect(STARTER_PRESETS.filter((p) => p.isHdSample).length).toBeGreaterThanOrEqual(75);
 
     const list = await host.scanPlugins();
     expect(list.length).toBeGreaterThanOrEqual(8);

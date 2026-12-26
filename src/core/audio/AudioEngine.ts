@@ -228,8 +228,12 @@ export class AudioEngine {
     }
     this.ensureGraph();
     this.unlocked = Tone.getContext().state === 'running';
-    if (this.unlocked && this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
-      void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
+    if (this.unlocked) {
+      // Immediately preload bundled real studio drums (65 KB) & active HD instrument locally
+      void this.hdSamples.loadRealDrums();
+      if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
+        void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
+      }
     }
     return this.unlocked;
   }
@@ -305,9 +309,13 @@ export class AudioEngine {
   ): void {
     if (!this.unlocked) return;
     this.ensureGraph();
+    const vel = Math.max(0.1, Math.min(1, velocity));
+    // Prefer real bundled studio drum samples (LM-2 + TR-808) when decoded!
+    if (this.hdSamples.triggerRealDrum(kind, vel)) {
+      return;
+    }
     if (!this.drumBank) return;
     const now = Tone.now();
-    const vel = Math.max(0.1, Math.min(1, velocity));
 
     switch (kind) {
       case 'kick':
@@ -493,12 +501,19 @@ export class AudioEngine {
       return;
     }
 
-    if (this.activePreset.engine === 'hd-sample') {
-      if (this.hdSamples.noteOn(this.activePreset.id, midiNote, safeVel, this.pitchBend * 2)) {
+    if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
+      if (
+        this.hdSamples.noteOn(
+          this.activePreset.id,
+          this.activePreset.hdSampleConfig,
+          midiNote,
+          safeVel,
+          this.pitchBend * 2
+        )
+      ) {
         return;
       }
-      // If still downloading or offline, trigger load & fall back seamlessly to standardSynth
-      if (this.activePreset.hdSampleConfig && !this.hdSamples.getState().loadingPresetId) {
+      if (!this.hdSamples.getState().loadingPresetId) {
         void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
       }
     }
@@ -532,8 +547,8 @@ export class AudioEngine {
       return;
     }
 
-    if (this.activePreset.engine === 'hd-sample') {
-      this.hdSamples.noteOff(this.activePreset.id, midiNote);
+    if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
+      this.hdSamples.noteOff(this.activePreset.hdSampleConfig, midiNote);
     }
 
     const freq = midiToFrequency(midiNote);
