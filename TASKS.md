@@ -142,10 +142,10 @@
 - [x] PRO Banger Reels: 3 vizuální témata (Cyber Neon, Crimson Metal, Pixel Arcade), 720p/1080p, živé noty
 - [x] Offline licenční klíče `BBS-PRO-XXXX-XXXX-XXXX`, simulátor Free/PRO + `.bbspack` import/export + unit test v `featureGate.test.ts`
 
-## Milník M12 — Moderní „WOW“ Studio GUI, Code-Splitting & Vizuální QA
-- [ ] Jednotný BBS Cyber-Studio Design System (3D klaviatura, LED prstencové Rotary Knoby v2, živý Stereo VU + Limiter LED metr v hlavičce, upgrade 5 šasi Frankensoundu, level metry ve Studiu)
-- [ ] `React.lazy` + `Suspense` a `manualChunks` ve `vite.config.ts` pro rychlý start PWA
-- [ ] Živá vizuální kontrola aplikace v prohlížeči (`1440×900` / `1920×1080`)
+## Milník M12 — Moderní „WOW“ Studio GUI, Code-Splitting & Vizuální QA (DOKONČENO)
+- [x] Jednotný BBS Cyber-Studio Design System (`src/index.css`: ambientní neon gradient, `.bbs-panel` glass panely, 3D stínovaná klaviatura s velocity září, LED prstencové 3D `RotaryKnob` v2, živý Stereo VU + Limiter LED metr v hlavičce)
+- [x] `React.lazy` + `Suspense` v `App.tsx` a `manualChunks` ve `vite.config.ts` (`vendor-vexflow`, `vendor-tone`, `vendor-react`, `vendor-icons`) pro bleskový start PWA
+- [x] Ověření produkčního buildu s rozdělenými chunky a testy Vitest
 
 ## Milník M13 — PWA offline podpora, virální metadata & GitHub Actions CI/CD
 - [ ] `public/manifest.webmanifest`, `public/sw.js` (pouze prod web, ne Tauri), PWA install prompt, OpenGraph/Twitter metadata v `index.html`

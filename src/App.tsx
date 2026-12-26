@@ -1,18 +1,38 @@
 import { RotateCcw, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Header } from './components/Header';
 import { MidiStatusBar } from './components/MidiStatusBar';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
 import { readPatchFromCurrentUrl } from './core/viral/patchCard';
-import { FrankensoundView } from './features/frankensound/FrankensoundView';
-import { LearnView } from './features/learn/LearnView';
 import { PlayView } from './features/play/PlayView';
-import { ProfileView } from './features/profile/ProfileView';
-import { SoundHubView } from './features/soundhub/SoundHubView';
-import { StudioView } from './features/studio/StudioView';
 import { ACCENT_THEMES, useProfileStore } from './store/useProfileStore';
 import { useStudioStore } from './store/useStudioStore';
+
+// Lazy-load secondary views so initial PLAY / PWA load stays ultra-fast
+const FrankensoundView = lazy(() =>
+  import('./features/frankensound/FrankensoundView').then((m) => ({ default: m.FrankensoundView }))
+);
+const LearnView = lazy(() =>
+  import('./features/learn/LearnView').then((m) => ({ default: m.LearnView }))
+);
+const StudioView = lazy(() =>
+  import('./features/studio/StudioView').then((m) => ({ default: m.StudioView }))
+);
+const SoundHubView = lazy(() =>
+  import('./features/soundhub/SoundHubView').then((m) => ({ default: m.SoundHubView }))
+);
+const ProfileView = lazy(() =>
+  import('./features/profile/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+
+function ModuleLoadingFallback() {
+  return (
+    <div className="flex min-h-[360px] items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-700 border-t-cyan-400" />
+    </div>
+  );
+}
 
 export function App() {
   const { t } = useTranslation();
@@ -43,7 +63,7 @@ export function App() {
   }, [initRuntime, loadFrankenPatch, setActiveSection]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-screen flex-col text-zinc-100">
       <Header />
       <MidiStatusBar />
       {autosaveAvailable && (
@@ -71,36 +91,38 @@ export function App() {
         </div>
       )}
       <main className="flex-1">
-        {activeSection === 'play' && (
-          <ModuleErrorBoundary moduleName={t('nav.play')}>
-            <PlayView />
-          </ModuleErrorBoundary>
-        )}
-        {activeSection === 'frankensound' && (
-          <ModuleErrorBoundary moduleName={t('nav.frankensound')}>
-            <FrankensoundView />
-          </ModuleErrorBoundary>
-        )}
-        {activeSection === 'learn' && (
-          <ModuleErrorBoundary moduleName={t('nav.learn')}>
-            <LearnView />
-          </ModuleErrorBoundary>
-        )}
-        {activeSection === 'studio' && (
-          <ModuleErrorBoundary moduleName={t('nav.studio')}>
-            <StudioView />
-          </ModuleErrorBoundary>
-        )}
-        {activeSection === 'soundhub' && (
-          <ModuleErrorBoundary moduleName={t('nav.soundhub')}>
-            <SoundHubView />
-          </ModuleErrorBoundary>
-        )}
-        {activeSection === 'profile' && (
-          <ModuleErrorBoundary moduleName={t('nav.profile')}>
-            <ProfileView />
-          </ModuleErrorBoundary>
-        )}
+        <Suspense fallback={<ModuleLoadingFallback />}>
+          {activeSection === 'play' && (
+            <ModuleErrorBoundary moduleName={t('nav.play')}>
+              <PlayView />
+            </ModuleErrorBoundary>
+          )}
+          {activeSection === 'frankensound' && (
+            <ModuleErrorBoundary moduleName={t('nav.frankensound')}>
+              <FrankensoundView />
+            </ModuleErrorBoundary>
+          )}
+          {activeSection === 'learn' && (
+            <ModuleErrorBoundary moduleName={t('nav.learn')}>
+              <LearnView />
+            </ModuleErrorBoundary>
+          )}
+          {activeSection === 'studio' && (
+            <ModuleErrorBoundary moduleName={t('nav.studio')}>
+              <StudioView />
+            </ModuleErrorBoundary>
+          )}
+          {activeSection === 'soundhub' && (
+            <ModuleErrorBoundary moduleName={t('nav.soundhub')}>
+              <SoundHubView />
+            </ModuleErrorBoundary>
+          )}
+          {activeSection === 'profile' && (
+            <ModuleErrorBoundary moduleName={t('nav.profile')}>
+              <ProfileView />
+            </ModuleErrorBoundary>
+          )}
+        </Suspense>
       </main>
     </div>
   );

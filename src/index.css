@@ -1,23 +1,76 @@
 @import "tailwindcss";
 
+:root {
+  --bbs-accent: #22d3ee;
+}
+
 @layer base {
   html,
   body,
   #root {
     min-height: 100%;
-    background-color: #09090b;
+    background-color: #07080c;
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% -10%, color-mix(in srgb, var(--bbs-accent) 14%, transparent), transparent 65%),
+      radial-gradient(ellipse 50% 35% at 95% 100%, rgba(168, 85, 247, 0.08), transparent 60%);
+    background-attachment: fixed;
     color: #f4f4f5;
   }
 }
 
+/* BBS Cyber-Studio Glass & Hardware Surface Utilities */
+.bbs-panel {
+  background: linear-gradient(180deg, rgba(24, 24, 29, 0.88) 0%, rgba(12, 13, 18, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 32px -12px rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(12px);
+}
+
+/* Realistic 3D Piano Keys */
+.bbs-key-white {
+  background: linear-gradient(180deg, #fafafa 0%, #f1f5f9 75%, #cbd5e1 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -4px 6px rgba(15, 23, 42, 0.16),
+    0 2px 4px rgba(0, 0, 0, 0.55);
+}
+.bbs-key-white:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 80%, #e2e8f0 100%);
+}
+.bbs-key-white-active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.25),
+    0 0 20px var(--bbs-accent);
+}
+
+.bbs-key-black {
+  background: linear-gradient(180deg, #27272a 0%, #18181b 65%, #09090b 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.18),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.8),
+    0 4px 8px rgba(0, 0, 0, 0.75);
+}
+.bbs-key-black:hover {
+  background: linear-gradient(180deg, #3f3f46 0%, #27272a 70%, #18181b 100%);
+}
+.bbs-key-black-active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.45),
+    0 0 18px #f43f5e;
+}
+
 /* Custom sleek dark scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #111115;
+  background: #0b0c10;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -26,5 +79,5 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #52525b;
 }

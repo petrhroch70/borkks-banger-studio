@@ -130,7 +130,7 @@ export function PlayView() {
       {/* TOP COMPACT 2-COLUMN SECTION: Preset Browser (left) + Jam Companion & Collapsible MIDI Monitor (right) */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         {/* Compact Preset Browser */}
-        <section className="flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 lg:col-span-8">
+        <section className="bbs-panel flex flex-col rounded-2xl p-3 lg:col-span-8">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Music2 className={`h-4 w-4 ${theme.textClass}`} />
@@ -272,7 +272,7 @@ export function PlayView() {
         </section>
 
         {/* Right Compact Column: Jam Companion + Collapsible MIDI Monitor */}
-        <section className="flex flex-col gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 lg:col-span-4">
+        <section className="bbs-panel flex flex-col gap-2 rounded-2xl p-3 lg:col-span-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-black uppercase tracking-wider text-zinc-100">
               {t('play.jamTitle')}
@@ -413,7 +413,7 @@ export function PlayView() {
       </div>
 
       {/* MAIN FULL-WIDTH DOMINANT KEYBOARD SECTION */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
+      <section className="bbs-panel rounded-2xl p-3">
         {/* Keyboard Toolbar: Range, Scale Assist, Live Chord Detector, Pitch/Mod/Sustain */}
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -526,12 +526,12 @@ export function PlayView() {
                     onPointerLeave={() => {
                       if (active) noteOff(note);
                     }}
-                    className={`flex flex-1 flex-col items-center justify-end rounded-b-lg border border-zinc-800 pb-2 text-[10px] font-bold transition ${
+                    className={`flex flex-1 flex-col items-center justify-end rounded-b-lg border border-zinc-800 pb-2 text-[10px] font-bold transition-all duration-75 ${
                       active
-                        ? 'text-zinc-950'
+                        ? 'bbs-key-white-active text-zinc-950'
                         : inScale
-                          ? 'bg-cyan-50 text-cyan-900 hover:bg-cyan-100'
-                          : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
+                          ? 'bg-gradient-to-b from-cyan-50 to-cyan-200/80 text-cyan-950 hover:from-white hover:to-cyan-100'
+                          : 'bbs-key-white text-zinc-600'
                     }`}
                     style={
                       active
@@ -567,12 +567,12 @@ export function PlayView() {
                       onPointerLeave={() => {
                         if (sharpActive) noteOff(sharpNote);
                       }}
-                      className={`absolute -right-[32%] top-0 z-10 flex h-[60%] w-[64%] flex-col items-center justify-end rounded-b-md border border-zinc-950 pb-1 text-[8px] font-bold shadow-md transition ${
+                      className={`absolute -right-[32%] top-0 z-10 flex h-[60%] w-[64%] flex-col items-center justify-end rounded-b-md border border-zinc-950 pb-1 text-[8px] font-bold transition-all duration-75 ${
                         sharpActive
-                          ? 'text-white'
+                          ? 'bbs-key-black-active text-white'
                           : sharpInScale
-                            ? 'bg-zinc-800 text-cyan-300 hover:bg-zinc-700'
-                            : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800'
+                            ? 'bg-gradient-to-b from-zinc-700 to-zinc-900 text-cyan-300'
+                            : 'bbs-key-black text-zinc-400'
                       }`}
                       style={
                         sharpActive
@@ -683,7 +683,7 @@ export function PlayView() {
       </section>
 
       {/* BOTTOM FULL-WIDTH COMPACT 4-MODULE FX RACK WITH ROTARY KNOBS */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
+      <section className="bbs-panel rounded-2xl p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sliders className={`h-4 w-4 ${theme.textClass}`} />
