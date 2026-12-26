@@ -86,11 +86,11 @@
 - [x] Ovládací lišta, `ZAP IT!` s bleskovým efektem, Sound Lab Tips a vestavěná mini-klaviatura
 - [x] Virální Patch Karty (`src/core/viral/patchCard.ts`): Base64 `?patch=...` URL + PNG sběratelská karta
 
-## Milník M3 — Režim LEARN: 60 FPS padání not, VexFlow a 45 skladeb
-- [ ] 45 originálních startovních skladeb v `src/assets/songs/` (5 kolekcí, 5 obtížností, L/R ruce, sekce)
-- [ ] Drag & Drop import vlastních `.mid` souborů přes `@tonejs/midi` + `StorageAdapter`
-- [ ] 60 FPS Falling Notes Canvas Engine (Wait Mode, 40–120 %, A–B Loop, 61/25/88 kalibrace, L/R režimy, detektor akordů)
-- [ ] Volitelná notová osnova přes `vexflow` + hodnocení přesnosti (Perfect/Great/Good/Miss, kombo, rozbor sekcí, rekordy)
+## Milník M3 — Režim LEARN: 60 FPS padání not, VexFlow a 45 skladeb (DOKONČENO)
+- [x] 45 originálních startovních skladeb v `src/assets/songs/` (5 kolekcí, 5 obtížností, L/R ruce, sekce)
+- [x] Drag & Drop import vlastních `.mid` souborů přes `@tonejs/midi` + `StorageAdapter`
+- [x] 60 FPS Falling Notes Canvas Engine (Wait Mode, 40–120 %, A–B Loop, 61/25/88 kalibrace, L/R režimy, detektor akordů)
+- [x] Volitelná notová osnova přes `vexflow` + hodnocení přesnosti (Perfect/Great/Good/Miss, kombo, rozbor sekcí, rekordy)
 
 ## Milník M4 — MIDI & Sound Akademie, gamifikace a profil Borkk
 - [ ] 8 interaktivních misí (5 hardwarových + 3 Frankensound) s živým vyhodnocením

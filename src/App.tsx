@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { MidiStatusBar } from './components/MidiStatusBar';
 import { readPatchFromCurrentUrl } from './core/viral/patchCard';
 import { FrankensoundView } from './features/frankensound/FrankensoundView';
+import { LearnView } from './features/learn/LearnView';
 import { SectionPlaceholder } from './features/placeholders/SectionPlaceholder';
 import { PlayView } from './features/play/PlayView';
 import { ProfileView } from './features/profile/ProfileView';
@@ -31,8 +32,8 @@ export function App() {
       <main className="flex-1">
         {activeSection === 'play' && <PlayView />}
         {activeSection === 'frankensound' && <FrankensoundView />}
+        {activeSection === 'learn' && <LearnView />}
         {activeSection === 'profile' && <ProfileView />}
-        {activeSection === 'learn' && <SectionPlaceholder sectionKey="learn" />}
         {activeSection === 'studio' && <SectionPlaceholder sectionKey="studio" />}
         {activeSection === 'soundhub' && <SectionPlaceholder sectionKey="soundhub" />}
       </main>

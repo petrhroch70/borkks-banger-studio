@@ -322,6 +322,49 @@
       "reverb": "Umístí zvuk do velkého ambientního prostoru."
     }
   },
+  "learn": {
+    "songLibrary": "Knihovna skladeb",
+    "dropMidi": "Přetáhni nebo vyber vlastní .mid soubor",
+    "importEmpty": "MIDI soubor neobsahuje žádné hratelné noty.",
+    "importError": "Nepodařilo se načíst MIDI soubor.",
+    "rightTrack": "Stopa pravé ruky",
+    "leftTrack": "Stopa levé ruky",
+    "autoSplit": "Automaticky (rozdělit kolem C4)",
+    "importSave": "Importovat skladbu",
+    "cancel": "Zrušit",
+    "difficulty": "Obtížnost",
+    "play": "Hrát",
+    "pause": "Pauza",
+    "restart": "Od začátku",
+    "waitMode": "Čekací režim",
+    "speed": "Rychlost",
+    "keysUnit": "kláves",
+    "staffToggle": "Notová osnova",
+    "abLoop": "Smyčka A–B",
+    "newRecord": "NOVÝ REKORD!",
+    "score": "Skóre",
+    "maxCombo": "Max kombo",
+    "hands": {
+      "both": "Obě ruce",
+      "right": "Pravá",
+      "left": "Levá"
+    },
+    "collections": {
+      "all": "Vše (45)",
+      "pixel-boss": "Pixel & Boss",
+      "voxel-haunted": "Voxel & Haunted",
+      "classic-metal": "Metal & Rock",
+      "numetal-grunge": "Nu-Metal & Grunge",
+      "punk-hype": "Punk & Hype"
+    },
+    "sections": {
+      "intro": "Intro",
+      "riff": "Riff",
+      "verse": "Sloka",
+      "chorus": "Refrén",
+      "solo": "Sólo"
+    }
+  },
   "profile": {
     "title": "Profil a motivace",
     "activeProfile": "Aktivní profil",

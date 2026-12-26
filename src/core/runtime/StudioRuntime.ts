@@ -1,3 +1,4 @@
+import type { LearnSong } from '../../assets/songs/types';
 import { AudioEngine } from '../audio/AudioEngine';
 import type {
   AudioPresetDefinition,
@@ -6,6 +7,7 @@ import type {
   JamLoopDefinition,
   SoundFontMetadata,
 } from '../audio/types';
+import type { LearnSessionResult, SongBestRecord } from '../learn/learnEvaluator';
 import {
   CHASSIS_FADER_TARGETS,
   FACTORY_FRANKEN_PATCHES,
@@ -59,6 +61,8 @@ export interface StudioRuntimeSnapshot {
   canUndoFranken: boolean;
   canRedoFranken: boolean;
   launchpadFadersActive: boolean;
+  importedSongs: LearnSong[];
+  songRecords: Record<string, SongBestRecord>;
 }
 
 /**
@@ -88,6 +92,8 @@ export class StudioRuntime {
   private userFrankenPatches: FrankenPatch[] = [];
   private frankenHistory = new PatchHistory(25);
   private launchpadFadersActive = false;
+  private importedSongs: LearnSong[] = [];
+  private songRecords: Record<string, SongBestRecord> = {};
   private listeners = new Set<(snapshot: StudioRuntimeSnapshot) => void>();
   private cleanupFns: Array<() => void> = [];
 
@@ -134,6 +140,7 @@ export class StudioRuntime {
     );
 
     await this.loadUserFrankenPatches();
+    await this.loadLearnData();
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
 
     await this.midiRouter.registerAdapter(this.webMidi);
@@ -202,6 +209,8 @@ export class StudioRuntime {
       canUndoFranken: this.frankenHistory.canUndo(),
       canRedoFranken: this.frankenHistory.canRedo(),
       launchpadFadersActive: this.launchpadFadersActive,
+      importedSongs: this.importedSongs,
+      songRecords: { ...this.songRecords },
     };
   }
 
@@ -369,6 +378,62 @@ export class StudioRuntime {
     if (Array.isArray(stored)) {
       this.userFrankenPatches = stored;
     }
+  }
+
+  private async loadLearnData(): Promise<void> {
+    const songs = await this.storage.get<LearnSong[]>('learn-songs', 'imported-v1');
+    if (Array.isArray(songs)) {
+      this.importedSongs = songs;
+    }
+    const recs = await this.storage.get<Record<string, SongBestRecord>>('learn-records', 'best-v1');
+    if (recs && typeof recs === 'object') {
+      this.songRecords = recs;
+    }
+  }
+
+  /** Subscribe directly to normalized MIDI events (used by 60 FPS Learn engine & Academy missions without React rerenders). */
+  subscribeMidiEvents(listener: (event: MidiNormalizedEvent) => void): () => void {
+    return this.midiRouter.onEvent(listener);
+  }
+
+  playAuxNote(midiNote: number, durationSec: number, velocity = 0.65): void {
+    this.audio.playAuxNote(midiNote, durationSec, velocity);
+  }
+
+  async addImportedLearnSong(song: LearnSong): Promise<void> {
+    this.importedSongs = [song, ...this.importedSongs];
+    await this.storage.set('learn-songs', 'imported-v1', this.importedSongs);
+    this.emitSnapshot();
+  }
+
+  async deleteImportedLearnSong(songId: string): Promise<void> {
+    this.importedSongs = this.importedSongs.filter((s) => s.id !== songId);
+    await this.storage.set('learn-songs', 'imported-v1', this.importedSongs);
+    this.emitSnapshot();
+  }
+
+  async recordLearnResult(result: LearnSessionResult): Promise<{ isNewRecord: boolean }> {
+    const prev = this.songRecords[result.songId];
+    const isNewRecord =
+      !prev ||
+      result.accuracyPercent > prev.bestAccuracy ||
+      (result.accuracyPercent === prev.bestAccuracy && result.score > prev.bestScore);
+
+    this.songRecords[result.songId] = {
+      songId: result.songId,
+      bestAccuracy: Math.max(prev?.bestAccuracy ?? 0, result.accuracyPercent),
+      bestScore: Math.max(prev?.bestScore ?? 0, result.score),
+      bestCombo: Math.max(prev?.bestCombo ?? 0, result.maxCombo),
+      plays: (prev?.plays ?? 0) + 1,
+      updatedAt: Date.now(),
+    };
+
+    await this.storage.set('learn-records', 'best-v1', this.songRecords);
+    if (isNewRecord && result.accuracyPercent >= 70) {
+      this.midiRouter.triggerLaunchpadCelebration('NEW RECORD!', { r: 0, g: 127, b: 90 });
+    }
+    this.emitSnapshot();
+    return { isNewRecord };
   }
 
   selectPreset(presetId: string): void {

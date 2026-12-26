@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { LearnSong } from '../assets/songs/types';
 import type {
   AudioPresetDefinition,
   FxModuleId,
@@ -6,6 +7,8 @@ import type {
 } from '../core/audio/types';
 import type { ScaleId } from '../core/audio/musicTheory';
 import type { FrankenChassisId, FrankenKnobPath, FrankenPatch } from '../core/frankensound/types';
+import type { LearnSessionResult } from '../core/learn/learnEvaluator';
+import type { MidiNormalizedEvent } from '../core/midi/types';
 import { getStudioRuntime, type StudioRuntimeSnapshot } from '../core/runtime/StudioRuntime';
 import { useProfileStore } from './useProfileStore';
 
@@ -55,6 +58,11 @@ interface StudioStoreState {
   saveCurrentFrankenPatch: (name: string) => Promise<FrankenPatch>;
   deleteUserFrankenPatch: (id: string) => Promise<void>;
   toggleLaunchpadFrankenFaders: (enabled: boolean) => void;
+  subscribeMidiEvents: (listener: (event: MidiNormalizedEvent) => void) => () => void;
+  playAuxNote: (midiNote: number, durationSec: number, velocity?: number) => void;
+  addImportedLearnSong: (song: LearnSong) => Promise<void>;
+  deleteImportedLearnSong: (songId: string) => Promise<void>;
+  recordLearnResult: (result: LearnSessionResult) => Promise<{ isNewRecord: boolean }>;
   unlockAudio: () => Promise<void>;
   setVirtualMidiEnabled: (enabled: boolean) => void;
   setVirtualOctave: (octave: number) => void;
@@ -185,6 +193,17 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
 
   toggleLaunchpadFrankenFaders: (enabled) =>
     getStudioRuntime().toggleLaunchpadFrankenFaders(enabled),
+
+  subscribeMidiEvents: (listener) => getStudioRuntime().subscribeMidiEvents(listener),
+
+  playAuxNote: (midiNote, durationSec, velocity) =>
+    getStudioRuntime().playAuxNote(midiNote, durationSec, velocity),
+
+  addImportedLearnSong: (song) => getStudioRuntime().addImportedLearnSong(song),
+
+  deleteImportedLearnSong: (songId) => getStudioRuntime().deleteImportedLearnSong(songId),
+
+  recordLearnResult: (result) => getStudioRuntime().recordLearnResult(result),
 
   unlockAudio: async () => {
     await getStudioRuntime().unlockAudio();

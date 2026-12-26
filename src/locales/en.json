@@ -322,6 +322,49 @@
       "reverb": "Places the sound inside a spacious ambient hall."
     }
   },
+  "learn": {
+    "songLibrary": "Song Library",
+    "dropMidi": "Drop or select your own .mid file",
+    "importEmpty": "This MIDI file contains no playable notes.",
+    "importError": "Could not parse the MIDI file.",
+    "rightTrack": "Right-Hand Track",
+    "leftTrack": "Left-Hand Track",
+    "autoSplit": "Auto-split at Middle C (C4)",
+    "importSave": "Import Song",
+    "cancel": "Cancel",
+    "difficulty": "Difficulty",
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Restart",
+    "waitMode": "Wait Mode",
+    "speed": "Speed",
+    "keysUnit": "keys",
+    "staffToggle": "Staff Notation",
+    "abLoop": "A–B Loop",
+    "newRecord": "NEW RECORD!",
+    "score": "Score",
+    "maxCombo": "Max Combo",
+    "hands": {
+      "both": "Both Hands",
+      "right": "Right",
+      "left": "Left"
+    },
+    "collections": {
+      "all": "All (45)",
+      "pixel-boss": "Pixel & Boss",
+      "voxel-haunted": "Voxel & Haunted",
+      "classic-metal": "Metal & Rock",
+      "numetal-grunge": "Nu-Metal & Grunge",
+      "punk-hype": "Punk & Hype"
+    },
+    "sections": {
+      "intro": "Intro",
+      "riff": "Riff",
+      "verse": "Verse",
+      "chorus": "Chorus",
+      "solo": "Solo"
+    }
+  },
   "profile": {
     "title": "Profile & Motivation",
     "activeProfile": "Active Profile",
