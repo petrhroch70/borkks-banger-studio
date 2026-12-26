@@ -7,25 +7,32 @@ import {
   Play,
   Power,
   Radio,
+  RotateCcw,
   Search,
   Sliders,
+  Sparkles,
   Square,
+  Star,
   Trash2,
   Volume2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ONE_SHOT_FX_BANK } from '../../assets/sounds/oneShotFx';
+import { HelpTooltip } from '../../components/HelpTooltip';
+import { RotaryKnob } from '../../components/RotaryKnob';
 import { detectChordName, isNoteInScale, SCALES } from '../../core/audio/musicTheory';
-import type { DrumPadSpec, FxModuleId, PresetGenreTag } from '../../core/audio/types';
+import type { FxModuleId, PresetGenreTag } from '../../core/audio/types';
+import type { DrumPadKind } from '../../core/runtime/drumPadDefaults';
+import type { OneFingerChordMode } from '../../core/runtime/StudioRuntime';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore, type KeyboardRangeMode } from '../../store/useStudioStore';
-import { RotaryKnob } from '../../components/RotaryKnob';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
-const GENRE_FILTERS: ReadonlyArray<'all' | PresetGenreTag> = [
+const GENRE_FILTERS: ReadonlyArray<'all' | 'favorites' | PresetGenreTag> = [
   'all',
+  'favorites',
   'Game OST',
   'Metal',
   'Nu-Metal',
@@ -38,8 +45,8 @@ const GENRE_FILTERS: ReadonlyArray<'all' | PresetGenreTag> = [
 
 const FX_ORDER: readonly FxModuleId[] = ['filter', 'drive', 'delay', 'reverb'];
 const STUDIO_DRUM_PADS: ReadonlyArray<{
-  id: string;
-  kind: DrumPadSpec['kind'] | 'sub808';
+  id: DrumPadKind;
+  kind: DrumPadKind;
   labelKey: string;
   color: string;
   hotkey: string;
@@ -73,8 +80,9 @@ function formatMidiNote(midiNote: number): string {
 export function PlayView() {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
-  const [genreFilter, setGenreFilter] = useState<'all' | PresetGenreTag>('all');
+  const [genreFilter, setGenreFilter] = useState<'all' | 'favorites' | PresetGenreTag>('all');
   const [padStripMode, setPadStripMode] = useState<'drums' | 'oneshots'>('drums');
+  const [padsExpanded, setPadsExpanded] = useState(true);
   const [litPadId, setLitPadId] = useState<string | null>(null);
 
   const presets = useStudioStore((s) => s.presets);
@@ -84,6 +92,7 @@ export function PlayView() {
   const keyboardRange = useStudioStore((s) => s.keyboardRange);
   const selectedScale = useStudioStore((s) => s.selectedScale);
   const midiMonitorOpen = useStudioStore((s) => s.midiMonitorOpen);
+  const favoritePresetIds = useStudioStore((s) => s.favoritePresetIds);
 
   const selectPreset = useStudioStore((s) => s.selectPreset);
   const loadFrankenPatch = useStudioStore((s) => s.loadFrankenPatch);
@@ -92,6 +101,11 @@ export function PlayView() {
   const noteOff = useStudioStore((s) => s.noteOff);
   const triggerDrumPadKind = useStudioStore((s) => s.triggerDrumPadKind);
   const triggerOneShotFx = useStudioStore((s) => s.triggerOneShotFx);
+  const toggleFavoritePreset = useStudioStore((s) => s.toggleFavoritePreset);
+  const setOneFingerMode = useStudioStore((s) => s.setOneFingerMode);
+  const startDrumPadLearn = useStudioStore((s) => s.startDrumPadLearn);
+  const resetDrumPadMappings = useStudioStore((s) => s.resetDrumPadMappings);
+  const syncLaunchpadPlayDrumPads = useStudioStore((s) => s.syncLaunchpadPlayDrumPads);
   const setPitchBend = useStudioStore((s) => s.setPitchBend);
   const setModWheel = useStudioStore((s) => s.setModWheel);
   const setFxEnabled = useStudioStore((s) => s.setFxEnabled);
@@ -117,15 +131,29 @@ export function PlayView() {
   const activeNotesSet = useMemo(() => new Set(snap.activeNotes), [snap.activeNotes]);
   const detectedChord = useMemo(() => detectChordName(snap.activeNotes), [snap.activeNotes]);
 
+  // Flash corresponding on-screen drum pad whenever a physical MIDI pad triggers it
+  useEffect(() => {
+    if (!snap.lastTriggeredDrumPad) return;
+    const hitKind = snap.lastTriggeredDrumPad.kind;
+    setLitPadId(hitKind);
+    const id = window.setTimeout(() => {
+      setLitPadId((cur) => (cur === hitKind ? null : cur));
+    }, 150);
+    return () => window.clearTimeout(id);
+  }, [snap.lastTriggeredDrumPad]);
+
   const filteredPresets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return presets.filter((preset) => {
-      if (genreFilter !== 'all' && !preset.tags.includes(genreFilter)) return false;
+      if (genreFilter === 'favorites' && !favoritePresetIds.includes(preset.id)) return false;
+      if (genreFilter !== 'all' && genreFilter !== 'favorites' && !preset.tags.includes(genreFilter)) {
+        return false;
+      }
       if (!q) return true;
       const sub = t(preset.subtitleKey).toLowerCase();
       return preset.name.toLowerCase().includes(q) || sub.includes(q);
     });
-  }, [presets, genreFilter, searchQuery, t]);
+  }, [presets, genreFilter, favoritePresetIds, searchQuery, t]);
 
   // Full-width keyboard range
   const { startNote, endNote } = useMemo(() => {
@@ -158,7 +186,7 @@ export function PlayView() {
     return items;
   }, [whiteNotes, endNote]);
 
-  const handleDrumPadHit = (id: string, kind: DrumPadSpec['kind'] | 'sub808') => {
+  const handleDrumPadHit = (id: DrumPadKind, kind: DrumPadKind) => {
     void triggerDrumPadKind(kind, 0.92);
     setLitPadId(id);
     window.setTimeout(() => {
@@ -216,7 +244,7 @@ export function PlayView() {
             </div>
           </div>
 
-          {/* Genre Filter Pills */}
+          {/* Genre Filter Pills (including ★ Favorites) */}
           <div className="mb-2 flex flex-wrap gap-1">
             {GENRE_FILTERS.map((tag) => {
               const active = genreFilter === tag;
@@ -225,13 +253,14 @@ export function PlayView() {
                   key={tag}
                   type="button"
                   onClick={() => setGenreFilter(tag)}
-                  className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
                     active
                       ? theme.badgeClass
                       : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                   }`}
                 >
-                  {t(`genres.${tag}`)}
+                  {tag === 'favorites' && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                  <span>{tag === 'favorites' ? t('play.favoritesFilter') : t(`genres.${tag}`)}</span>
                 </button>
               );
             })}
@@ -274,12 +303,17 @@ export function PlayView() {
                 {filteredPresets.map((preset) => {
                   const selected =
                     snap.playVoiceMode === 'preset' && preset.id === activePreset.id;
+                  const isFav = favoritePresetIds.includes(preset.id);
                   return (
-                    <button
+                    <div
                       key={preset.id}
-                      type="button"
                       onClick={() => selectPreset(preset.id)}
-                      className={`flex flex-col justify-between rounded-lg border px-2.5 py-1.5 text-left transition ${
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') selectPreset(preset.id);
+                      }}
+                      className={`group flex cursor-pointer flex-col justify-between rounded-lg border px-2.5 py-1.5 text-left transition ${
                         selected
                           ? 'bg-zinc-800/95 shadow-md'
                           : 'border-zinc-800/80 bg-zinc-950/70 hover:border-zinc-700 hover:bg-zinc-900'
@@ -297,14 +331,31 @@ export function PlayView() {
                         <span className="truncate text-[11px] font-bold text-zinc-100">
                           {preset.name}
                         </span>
-                        {preset.engine === 'drums' && (
-                          <Drum className="h-3 w-3 shrink-0 text-rose-400" />
-                        )}
+                        <div className="flex shrink-0 items-center gap-1">
+                          {preset.engine === 'drums' && (
+                            <Drum className="h-3 w-3 text-rose-400" />
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavoritePreset(preset.id);
+                            }}
+                            aria-label={t('play.toggleFavorite')}
+                            className={`rounded p-0.5 transition ${
+                              isFav
+                                ? 'text-amber-400'
+                                : 'text-zinc-600 opacity-0 hover:text-amber-300 group-hover:opacity-100'
+                            }`}
+                          >
+                            <Star className={`h-3 w-3 ${isFav ? 'fill-amber-400' : ''}`} />
+                          </button>
+                        </div>
                       </div>
                       <p className="mt-0.5 line-clamp-1 text-[10px] text-zinc-400">
                         {t(preset.subtitleKey)}
                       </p>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -490,20 +541,46 @@ export function PlayView() {
             </div>
 
             {/* Scale Assist */}
-            <label className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-[10px] font-bold text-zinc-400">
-              <span>{t('play.scaleLabel')}:</span>
-              <select
-                value={selectedScale}
-                onChange={(e) => setSelectedScale(e.target.value as typeof selectedScale)}
-                className="bg-transparent text-zinc-100 focus:outline-none"
+            <HelpTooltip text={t('tooltips.scaleAssist')}>
+              <label className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-[10px] font-bold text-zinc-400">
+                <span>{t('play.scaleLabel')}:</span>
+                <select
+                  value={selectedScale}
+                  onChange={(e) => setSelectedScale(e.target.value as typeof selectedScale)}
+                  className="bg-transparent text-zinc-100 focus:outline-none"
+                >
+                  {SCALES.map((sc) => (
+                    <option key={sc.id} value={sc.id} className="bg-zinc-900">
+                      {t(sc.labelKey)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </HelpTooltip>
+
+            {/* 1-Finger Power Chord / Chord Assist (Instant WOW for Beginners!) */}
+            <HelpTooltip text={t('tooltips.oneFingerChord')}>
+              <label
+                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                  snap.oneFingerMode !== 'off'
+                    ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
+                    : 'border-zinc-700 bg-zinc-950 text-zinc-400'
+                }`}
               >
-                {SCALES.map((sc) => (
-                  <option key={sc.id} value={sc.id} className="bg-zinc-900">
-                    {t(sc.labelKey)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <Sparkles className="h-3 w-3 text-amber-400" />
+                <span>{t('play.oneFingerLabel')}:</span>
+                <select
+                  value={snap.oneFingerMode}
+                  onChange={(e) => setOneFingerMode(e.target.value as OneFingerChordMode)}
+                  className="bg-transparent text-zinc-100 focus:outline-none"
+                >
+                  <option value="off" className="bg-zinc-900">{t('play.oneFinger.off')}</option>
+                  <option value="power" className="bg-zinc-900">{t('play.oneFinger.power')}</option>
+                  <option value="minor" className="bg-zinc-900">{t('play.oneFinger.minor')}</option>
+                  <option value="major" className="bg-zinc-900">{t('play.oneFinger.major')}</option>
+                </select>
+              </label>
+            </HelpTooltip>
           </div>
 
           {/* Pitch Bend, Mod Wheel, Sustain */}
@@ -644,105 +721,170 @@ export function PlayView() {
           </div>
         </div>
 
-        {/* Clear Drum Pads (8 Studio Finger-Drumming Pads) OR 20 Clean One-Shot FX Soundboard */}
-        <div className="mt-2.5 space-y-2">
+        {/* Collapsible Live Performance Deck: 8 MIDI-Mappable Drum Pads OR 20 Clean One-Shot FX */}
+        <div className="mt-2.5 space-y-2 border-t border-zinc-800/80 pt-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setPadStripMode('drums')}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase ${
-                  padStripMode === 'drums'
-                    ? theme.badgeClass
-                    : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-                }`}
+                onClick={() => setPadsExpanded(!padsExpanded)}
+                className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[10px] font-bold text-zinc-400 hover:text-zinc-100"
               >
-                <Drum className="h-3 w-3" />
-                <span>{t('play.padsTitle')} (8)</span>
+                {padsExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                <span>{padsExpanded ? t('play.hidePads') : t('play.showPads')}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setPadStripMode('oneshots')}
-                className={`rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase ${
-                  padStripMode === 'oneshots'
-                    ? theme.badgeClass
-                    : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {t('play.oneShotsTitle')} (20)
-              </button>
+
+              {padsExpanded && (
+                <>
+                  <HelpTooltip text={t('tooltips.drumPads')}>
+                    <button
+                      type="button"
+                      onClick={() => setPadStripMode('drums')}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase ${
+                        padStripMode === 'drums'
+                          ? theme.badgeClass
+                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      <Drum className="h-3 w-3" />
+                      <span>{t('play.padsTitle')} (8)</span>
+                    </button>
+                  </HelpTooltip>
+                  <HelpTooltip text={t('tooltips.oneShotFx')}>
+                    <button
+                      type="button"
+                      onClick={() => setPadStripMode('oneshots')}
+                      className={`rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase ${
+                        padStripMode === 'oneshots'
+                          ? theme.badgeClass
+                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {t('play.oneShotsTitle')} (20)
+                    </button>
+                  </HelpTooltip>
+                </>
+              )}
             </div>
-            <span className="text-[11px] text-zinc-400">
-              {padStripMode === 'drums' ? t('play.padsHelperDrums') : t('play.padsHelperFx')}
-            </span>
+
+            {padsExpanded && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] text-zinc-400">
+                  {padStripMode === 'drums' ? t('play.padsHelperDrums') : t('play.padsHelperFx')}
+                </span>
+                {padStripMode === 'drums' && (
+                  <div className="flex items-center gap-1">
+                    <HelpTooltip text={t('tooltips.syncLaunchpadPads')} align="right">
+                      <button
+                        type="button"
+                        onClick={syncLaunchpadPlayDrumPads}
+                        className="rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[10px] font-bold text-cyan-300 hover:border-cyan-400"
+                      >
+                        {t('play.syncLpPads')}
+                      </button>
+                    </HelpTooltip>
+                    <button
+                      type="button"
+                      onClick={resetDrumPadMappings}
+                      title={t('play.resetPads')}
+                      className="rounded border border-zinc-800 bg-zinc-950 p-1 text-zinc-400 hover:text-white"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {padStripMode === 'drums' ? (
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-              {STUDIO_DRUM_PADS.map((pad) => {
-                const isLit = litPadId === pad.id;
-                return (
-                  <button
-                    key={pad.id}
-                    type="button"
-                    onPointerDown={() => handleDrumPadHit(pad.id, pad.kind)}
-                    className={`flex flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center transition duration-75 ${
-                      isLit
-                        ? 'scale-[0.96] text-zinc-950'
-                        : 'border-zinc-800 bg-zinc-950/90 text-zinc-200 hover:border-zinc-600 hover:bg-zinc-900'
-                    }`}
-                    style={
-                      isLit
-                        ? {
-                            backgroundColor: pad.color,
-                            borderColor: pad.color,
-                            boxShadow: `0 0 18px ${pad.color}`,
-                          }
-                        : {
-                            borderBottomColor: pad.color,
-                            borderBottomWidth: 3,
-                          }
-                    }
-                  >
-                    <span className="truncate text-[11px] font-black tracking-wide">
-                      {t(pad.labelKey)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5 lg:grid-cols-10">
-              {ONE_SHOT_FX_BANK.map((fx) => {
-                const isLit = litPadId === fx.id;
-                return (
-                  <button
-                    key={fx.id}
-                    type="button"
-                    onPointerDown={() => {
-                      void triggerOneShotFx(fx.id);
-                      setLitPadId(fx.id);
-                      window.setTimeout(() => {
-                        setLitPadId((cur) => (cur === fx.id ? null : cur));
-                      }, 160);
-                    }}
-                    className={`rounded-lg border px-1.5 py-2 text-center text-[10px] font-bold transition duration-75 ${
-                      isLit
-                        ? 'scale-95 text-zinc-950'
-                        : 'border-zinc-800 bg-zinc-950 text-zinc-200 hover:bg-zinc-800'
-                    }`}
-                    style={
-                      isLit
-                        ? { backgroundColor: fx.color, borderColor: fx.color, boxShadow: `0 0 12px ${fx.color}` }
-                        : { borderBottomColor: fx.color, borderBottomWidth: 2 }
-                    }
-                  >
-                    <div className="truncate">{t(fx.labelKey)}</div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {padsExpanded &&
+            (padStripMode === 'drums' ? (
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                {STUDIO_DRUM_PADS.map((pad) => {
+                  const isLit = litPadId === pad.id;
+                  const isLearning = snap.learningDrumPadKind === pad.kind;
+                  const midiNote = snap.drumPadMidiNotes[pad.kind];
+                  return (
+                    <div
+                      key={pad.id}
+                      className={`flex flex-col overflow-hidden rounded-xl border transition duration-75 ${
+                        isLit
+                          ? 'scale-[0.97]'
+                          : isLearning
+                            ? 'animate-pulse border-amber-400 bg-amber-400/15'
+                            : 'border-zinc-800 bg-zinc-950/90 hover:border-zinc-600'
+                      }`}
+                      style={
+                        isLit
+                          ? {
+                              backgroundColor: pad.color,
+                              borderColor: pad.color,
+                              boxShadow: `0 0 18px ${pad.color}`,
+                            }
+                          : { borderBottomColor: pad.color, borderBottomWidth: 3 }
+                      }
+                    >
+                      <button
+                        type="button"
+                        onPointerDown={() => handleDrumPadHit(pad.id, pad.kind)}
+                        className={`flex-1 px-2 py-2 text-center ${
+                          isLit ? 'text-zinc-950' : 'text-zinc-200'
+                        }`}
+                      >
+                        <div className="truncate text-[11px] font-black tracking-wide">
+                          {t(pad.labelKey)}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startDrumPadLearn(pad.kind)}
+                        className={`flex items-center justify-center gap-1 border-t py-0.5 font-mono text-[9px] font-bold transition ${
+                          isLearning
+                            ? 'border-amber-400/40 bg-amber-400 text-zinc-950'
+                            : isLit
+                              ? 'border-black/20 bg-black/15 text-zinc-950'
+                              : 'border-zinc-800/80 bg-zinc-900/70 text-zinc-400 hover:text-cyan-300'
+                        }`}
+                      >
+                        <Radio className="h-2.5 w-2.5" />
+                        <span>{isLearning ? t('play.learnPadWaiting') : `MIDI #${midiNote}`}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5 lg:grid-cols-10">
+                {ONE_SHOT_FX_BANK.map((fx) => {
+                  const isLit = litPadId === fx.id;
+                  return (
+                    <button
+                      key={fx.id}
+                      type="button"
+                      onPointerDown={() => {
+                        void triggerOneShotFx(fx.id);
+                        setLitPadId(fx.id);
+                        window.setTimeout(() => {
+                          setLitPadId((cur) => (cur === fx.id ? null : cur));
+                        }, 160);
+                      }}
+                      className={`rounded-lg border px-1.5 py-2 text-center text-[10px] font-bold transition duration-75 ${
+                        isLit
+                          ? 'scale-95 text-zinc-950'
+                          : 'border-zinc-800 bg-zinc-950 text-zinc-200 hover:bg-zinc-800'
+                      }`}
+                      style={
+                        isLit
+                          ? { backgroundColor: fx.color, borderColor: fx.color, boxShadow: `0 0 12px ${fx.color}` }
+                          : { borderBottomColor: fx.color, borderBottomWidth: 2 }
+                      }
+                    >
+                      <div className="truncate">{t(fx.labelKey)}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
         </div>
       </section>
 

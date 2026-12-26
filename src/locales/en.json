@@ -75,7 +75,21 @@
     "chordEmpty": "—",
     "padsTitle": "Drum Pads",
     "oneShotsTitle": "Sound Effects (FX)",
-    "padsHelperDrums": "Tap pads for crisp studio drums independent of your active keyboard instrument.",
+    "hidePads": "Hide Pads",
+    "showPads": "Show Pads",
+    "syncLpPads": "Light Launchpad",
+    "resetPads": "Reset default MIDI pad mapping",
+    "learnPadWaiting": "Hit HW pad...",
+    "favoritesFilter": "Favorites",
+    "toggleFavorite": "Toggle favorite sound",
+    "oneFingerLabel": "1-Finger Chord",
+    "oneFinger": {
+      "off": "Off",
+      "power": "Power Chord (5)",
+      "minor": "Minor Chord",
+      "major": "Major Chord"
+    },
+    "padsHelperDrums": "Tap pads or hit bottom row on Launchpad MK3 (1:1). Click MIDI # on any pad to learn custom HW pads.",
     "padsHelperFx": "20 clean studio & game sound effects on 1 click (risers, drops, 8-bit, horror).",
     "drumPads": {
       "kick": "Kick",
@@ -261,6 +275,8 @@
     }
   },
   "franken": {
+    "testRiff": "Test Riff",
+    "stopRiff": "Stop Riff",
     "chaos": "Chaos",
     "zapIt": "ZAP IT!",
     "undo": "Undo",
@@ -416,6 +432,9 @@
     "arcadeTip": "Hit falling blocks on the glowing line, charge x4 OVERDRIVE combos & earn 3 stars! Play with mouse, PC keys, or MIDI.",
     "playAgain": "Play Again",
     "nextSong": "Next Song",
+    "listenDemo": "Demo",
+    "stopDemo": "Stop Demo",
+    "shareScorePng": "Share Score (PNG)",
     "speed": "Speed",
     "keysUnit": "keys",
     "staffToggle": "Staff Notation",
@@ -541,6 +560,7 @@
     "recording": "Recording...",
     "countIn": "Count-in",
     "stopAll": "Stop All",
+    "instantBanger": "Instant Banger",
     "metronome": "Metronome",
     "quantizeOff": "Quantize: Off",
     "quantize8": "Quantize: 1/8",
@@ -599,16 +619,97 @@
   "reels": {
     "button": "Banger Reel 9:16",
     "title": "Banger Reels — 9:16 Vertical Video",
-    "desc": "Capture up to 15 seconds of vertical video with live oscilloscope, spectrum, and studio audio ready for TikTok, Shorts, or Reels.",
+    "desc": "Capture a 15s or 30s vertical video with live studio audio and neon visuals ready for TikTok, YouTube Shorts, or Reels.",
+    "minimizeHint": "Tip: As soon as you press Start Recording, this window shrinks into a compact top pill (REC / Pause / Stop) so you can freely play keys, pads & FX!",
     "maxDuration": "Max 15 seconds",
     "proNoWatermark": "BBS PRO: Hide video watermark",
     "startRec": "Start 9:16 Recording",
-    "stopRec": "Stop Recording",
+    "stopRec": "Stop",
+    "pause": "Pause",
+    "resume": "Resume",
+    "pausedBadge": "PAUSED",
+    "showPreview": "Show live preview",
+    "minimizeToBar": "Minimize to top bar",
+    "recordAgain": "Record Again",
     "downloadWebm": "Download Video (.webm)",
     "themes": {
       "cyber-neon": "Cyber Neon",
       "crimson-metal": "Crimson Metal",
       "pixel-arcade": "Pixel Arcade"
+    }
+  },
+  "tooltips": {
+    "calibration": "Calibrate audio/visual delay (latency) for tight hit grading in Learn Arcade mode.",
+    "bangerReel": "Records a 15–30s vertical 9:16 TikTok/Shorts video with live audio & visuals. Minimizes to the top bar while recording.",
+    "enTerms": "Show standard English studio terms (Cutoff, Drive, Delay, Pitch Bend).",
+    "virtualMidi": "Play without hardware MIDI using your PC keyboard (Z–M, Q–P, Space = Sustain).",
+    "helpButton": "Open the quick contextual guide for the current screen, keyboard shortcuts & MIDI hardware.",
+    "scaleAssist": "Highlights notes of the chosen scale on the keyboard so every note sounds musical.",
+    "oneFingerChord": "Play massive metal Power Chords or full triads by pressing a single key!",
+    "drumPads": "8 crisp studio drum pads — playable by mouse or 1:1 from Launchpad Mini MK3 bottom row.",
+    "oneShotFx": "20 clean studio & game FX (risers, drops, 8-bit, horror) — Launchpad row 2 triggers them directly.",
+    "syncLaunchpadPads": "Lights up the bottom row of a connected Launchpad Mini MK3 to match these 8 drum pads.",
+    "testRiff": "Loops a catchy synth/rock riff so you can hit ZAP IT! and tweak knobs hands-free.",
+    "zapIt": "Smartly mutates parameters within musical bounds to invent a brand-new sound in 1 click.",
+    "lpFaders": "Switches Launchpad Mini MK3 into 8 vertical RGB DAW faders for live synth sculpting.",
+    "sharePatchCard": "Copies a shareable link (?patch=...) and downloads a collectible PNG Patch Card.",
+    "demoListen": "Auto-plays both hands of the song so you can hear the melody and groove before playing.",
+    "instantBanger": "Generates and starts a fresh 4-track banger loop (drums, bass, chords, lead) in 1 click!",
+    "quantize": "Automatically snaps your recorded MIDI notes cleanly onto the beat grid."
+  },
+  "help": {
+    "shortBtn": "Help",
+    "title": "Quick Guide — BORKK'S BANGER STUDIO",
+    "subtitle": "Everything you need for this screen in 15 seconds",
+    "currentSectionLabel": "Current section",
+    "allModulesTitle": "All 6 sections overview (click to jump)",
+    "shortcutsTitle": "Playing on PC Keyboard (No Hardware)",
+    "shortcutsText": "Lower octave: Z, S, X, D, C, V, G, B, H, N, J, M. Upper octave: Q, 2, W, 3, E, R, 5, T, 6, Y, 7, U, I. Space holds Sustain, [ and ] shift octaves.",
+    "hardwareTitle": "Supported MIDI Hardware (Plug & Play)",
+    "hardwareText": "Connect via USB: M-Audio Keystation 61 MK3 (keys + transport), M-VAVE SMK-25 MINI (encoder sweeps filter), Novation Launchpad Mini MK3 (bottom row = 8 drum pads, row 2 = FX, 1:1 Clip Launcher in Studio).",
+    "sections": {
+      "play": {
+        "short": "60+ sounds, big keyboard, 1-Finger Chords, drum pads & Live FX Rack.",
+        "summary": "Your main stage for instant jamming. Pick from 60+ instruments, start the Jam Companion, and sculpt with live FX.",
+        "step1": "Pick an instrument top-left (star ★ favorites) and try '1-Finger Chord → Power Chord (5)' for instant metal riffs.",
+        "step2": "Start a backing loop on the right and jam with the Drum Pads (mapped 1:1 to Launchpad) or 20 Sound Effects.",
+        "step3": "Use 'MIDI Learn' on any FX Rack module below to map physical wheels, faders, or knobs."
+      },
+      "frankensound": {
+        "short": "Modular sound lab with 5 chassis, ZAP IT! mutator & shareable Patch Cards.",
+        "summary": "Build wild custom synth patches and save them straight into your PLAY and STUDIO libraries.",
+        "step1": "Turn on '▶ Test Riff' at the top so audio plays continuously, then mash ZAP IT! to invent crazy new sounds.",
+        "step2": "Switch between 5 distinct synth chassis (MUG-61, POLY-84, IRON-FX, CHIP-8, STITCH) and hover knobs for live tips.",
+        "step3": "Click Save (appears in PLAY immediately) or Share Patch Card for a link + collectible PNG card."
+      },
+      "learn": {
+        "short": "Arcade keyboard game with 45+ songs, combos, stars & MIDI Academy.",
+        "summary": "Fun Synthesia/Melodics-style arcade mode with points, x4 OVERDRIVE combos, and 3 golden stars.",
+        "step1": "Pick a song on the left, click 'Demo' to hear it first, then press Play — 3-2-1-GO!",
+        "step2": "ARCADE flows in tempo with backing drums; switch to 'Practice (Wait)' or slow down to 70% for tricky riffs.",
+        "step3": "Drag & drop any custom .mid file or complete the 8 interactive missions inside MIDI & Sound Academy."
+      },
+      "studio": {
+        "short": "8/16-track Clip Launcher, Piano Roll, Mic Sampler & .WAV export.",
+        "summary": "Build full tracks from loops in a minute, sample your voice/guitar, and export studio .WAV or Stems.",
+        "step1": "Hit the yellow '⚡ Instant Banger' for a fresh 4-track groove, or launch clips & Scenes directly.",
+        "step2": "Click any clip to edit notes in the Mini Piano Roll below — or switch to Mic Sampler to record your own sample.",
+        "step3": "Export your mix via 'Export .WAV' or 'Stems (.ZIP)', or shoot a 9:16 clip with Banger Reel in the header."
+      },
+      "soundhub": {
+        "short": "Free CC0 sound packs, .SF2/.WAV import, .bbspack & WAM2/VST3 plugins.",
+        "summary": "Expand your studio with 1-click sound packs, load custom .sf2 SoundFonts, or insert live FX plugins.",
+        "step1": "Install free CC0 sound packs (SNES, Metal, Ambient, Lo-Fi) in the Packs tab.",
+        "step2": "Drag & drop custom .sf2 SoundFonts, .wav/.mp3 samples, or a friend's .bbspack in the Import tab.",
+        "step3": "Insert live web WAM2 effects (Amp Sim, Chorus, Bit-Shredder) or scan Windows VST3 plugins on desktop."
+      },
+      "profile": {
+        "short": "Profiles (Borkk), studio colors, XP ranks, Streak, Skill Tree & license.",
+        "summary": "Track your climb from Sound Explorer to Banger Boss, customize the studio neon theme, and clear daily goals.",
+        "step1": "Switch studio accent themes (Neon Cyan, Crimson Metal, Pixel Violet, Toxic Acid) or add extra player profiles.",
+        "step2": "Check Daily Spark (3 quick tasks a day), Weekly Boss Challenge, and your 5-branch Skill Tree.",
+        "step3": "Toggle FREE vs BBS PRO preview or enter an offline PRO key at the bottom."
+      }
     }
   },
   "soundhub": {

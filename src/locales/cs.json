@@ -75,7 +75,21 @@
     "chordEmpty": "—",
     "padsTitle": "Bicí pady",
     "oneShotsTitle": "Zvukové efekty (FX)",
-    "padsHelperDrums": "Hraj bicí kliknutím (nezávisle na vybraném zvuku klaviatury) — čistý studiový zvuk.",
+    "hidePads": "Skrýt pady",
+    "showPads": "Zobrazit pady",
+    "syncLpPads": "Rozsvítit Launchpad",
+    "resetPads": "Obnovit výchozí MIDI mapování padů",
+    "learnPadWaiting": "Stiskni HW pad...",
+    "favoritesFilter": "Oblíbené",
+    "toggleFavorite": "Přidat/odebrat z oblíbených",
+    "oneFingerLabel": "1-Prst akord",
+    "oneFinger": {
+      "off": "Vypnuto",
+      "power": "Power Chord (5)",
+      "minor": "Mollový akord",
+      "major": "Durový akord"
+    },
+    "padsHelperDrums": "Hraj bicí klikem nebo spodní řadou Launchpadu (1:1). Klikni na MIDI # pro vlastní HW mapování.",
     "padsHelperFx": "20 studiových a herních zvukových efektů na 1 kliknutí (risery, dropy, 8-bit, horor).",
     "drumPads": {
       "kick": "Kopák",
@@ -261,6 +275,8 @@
     }
   },
   "franken": {
+    "testRiff": "Testovací Riff",
+    "stopRiff": "Zastavit Riff",
     "chaos": "Šílenost",
     "zapIt": "OŽIVIT! (ZAP IT)",
     "undo": "Zpět",
@@ -416,6 +432,9 @@
     "arcadeTip": "Trefuj padající bloky na svítící čáře, buduj x4 OVERDRIVE a sbírej 3 zlaté hvězdy! Hraj myší, PC klávesnicí nebo MIDI.",
     "playAgain": "Hrát znovu",
     "nextSong": "Další skladba",
+    "listenDemo": "Ukázka",
+    "stopDemo": "Zastavit ukázku",
+    "shareScorePng": "Sdílet výsledek (PNG)",
     "speed": "Rychlost",
     "keysUnit": "kláves",
     "staffToggle": "Notová osnova",
@@ -541,6 +560,7 @@
     "recording": "Nahrávám...",
     "countIn": "Odpočet",
     "stopAll": "Zastavit vše",
+    "instantBanger": "Rychlý Banger",
     "metronome": "Metronom",
     "quantizeOff": "Kvantizace: Vyp",
     "quantize8": "Kvantizace: 1/8",
@@ -599,16 +619,97 @@
   "reels": {
     "button": "Banger Reel 9:16",
     "title": "Banger Reels — Vertikální video 9:16",
-    "desc": "Nahraj až 15sekundové vertikální video s živým osciloskopem, spektrem a zvukem z aplikace pro TikTok, YouTube Shorts nebo Reels.",
+    "desc": "Natoč si 15s nebo 30s vertikální video s živým zvukem a neonovým vizualizérem přímo pro TikTok, YouTube Shorts nebo Reels.",
+    "minimizeHint": "Tip: Po kliknutí na Spustit záznam se okno samo zmenší nahoru k liště (REC / Pauza / Stop), abys mohl volně hrát na klávesy, pady i efekty!",
     "maxDuration": "Max 15 sekund",
     "proNoWatermark": "BBS PRO: Skrýt vodoznak ve videu",
     "startRec": "Spustit záznam 9:16",
-    "stopRec": "Zastavit záznam",
+    "stopRec": "Stop",
+    "pause": "Pauza",
+    "resume": "Pokračovat",
+    "pausedBadge": "PAUZA",
+    "showPreview": "Zobrazit náhled videa",
+    "minimizeToBar": "Minimalizovat nahoru",
+    "recordAgain": "Natočit znovu",
     "downloadWebm": "Stáhnout video (.webm)",
     "themes": {
       "cyber-neon": "Cyber Neon",
       "crimson-metal": "Crimson Metal",
       "pixel-arcade": "Pixel Arcade"
+    }
+  },
+  "tooltips": {
+    "calibration": "Kalibrace zpoždění zvuku (latence) pro přesné hodnocení padajících not ve Výuce.",
+    "bangerReel": "Natočí 15–30s vertikální 9:16 video pro TikTok/Shorts se zvukem a vizualizérem. Při záznamu se zmenší nahoru k liště.",
+    "enTerms": "Zobrazí anglické studiové pojmy (Cutoff, Drive, Delay, Pitch Bend) místo českých překladů.",
+    "virtualMidi": "Umožní hrát bez MIDI hardwaru pomocí PC klávesnice (Z–M, Q–P, Mezerník = Sustain).",
+    "helpButton": "Otevře rychlého průvodce pro aktuální obrazovku, zkratky a návod na MIDI hardware.",
+    "scaleAssist": "Zvýrazní na klaviatuře tóny vybrané stupnice — nemůžeš zahrát falešný tón!",
+    "oneFingerChord": "Zahraje celý metalový Power Chord nebo akord jedním stiskem jediné klávesy!",
+    "drumPads": "8 čistých studiových bicích padů — fungují myší i 1:1 ze spodní řady Launchpadu Mini MK3.",
+    "oneShotFx": "20 zvukových efektů (risery, dropy, 8-bit, horor) — druhá řada Launchpadu je spouští přímo.",
+    "syncLaunchpadPads": "Rozsvítí spodní řadu fyzického Launchpadu Mini MK3 barvami těchto 8 bicích padů.",
+    "testRiff": "Spustí chytlavou smyčku, abys mohl za jízdy mačkat OŽIVIT! (ZAP IT) a kroutit knoby bez sjíždění na klaviaturu.",
+    "zapIt": "Chytře zmutuje parametry v hudebně použitelných hranicích a vymyslí úplně nový zvuk na 1 klik.",
+    "lpFaders": "Přepne Launchpad Mini MK3 do režimu 8 svislých RGB tahových faderů pro živé ovládání synthu.",
+    "sharePatchCard": "Zkopíruje sdílitelný odkaz (?patch=...) a stáhne sběratelskou PNG kartu tvého zvuku.",
+    "demoListen": "Automaticky přehraje celou skladbu (obě ruce), aby sis před hraním poslechl melodii a rytmus.",
+    "instantBanger": "Na 1 klik vygeneruje a spustí hotový 4stopý banger (bicí, basa, riff, melodie), do kterého můžeš hned jamovat!",
+    "quantize": "Automaticky zarovná tvé nahrané MIDI noty přesně do rytmické mřížky."
+  },
+  "help": {
+    "shortBtn": "Nápověda",
+    "title": "Rychlý průvodce — BORKK'S BANGER STUDIO",
+    "subtitle": "Vše podstatné pro aktuální obrazovku během 15 sekund",
+    "currentSectionLabel": "Právě jsi v sekci",
+    "allModulesTitle": "Přehled všech 6 sekcí (klikni pro přepnutí)",
+    "shortcutsTitle": "Hraní na PC klávesnici (bez hardwaru)",
+    "shortcutsText": "Spodní oktáva: Z, S, X, D, C, V, G, B, H, N, J, M. Horní oktáva: Q, 2, W, 3, E, R, 5, T, 6, Y, 7, U, I. Mezerník drží tón (Sustain), klávesy [ a ] posouvají oktávu.",
+    "hardwareTitle": "Podporovaný MIDI hardware (Plug & Play)",
+    "hardwareText": "Připoj přes USB: M-Audio Keystation 61 MK3 (klávesy + transport), M-VAVE SMK-25 MINI (enkodér řídí filtr), Novation Launchpad Mini MK3 (spodní řada = 8 bicích padů, 2. řada = FX, ve Studiu 1:1 Clip Launcher).",
+    "sections": {
+      "play": {
+        "short": "60+ nástrojů, velká klaviatura, 1-Prst akordy, bicí pady a FX Rack.",
+        "summary": "Hlavní pódium pro okamžité hraní a jamování. Vyber si ze 60+ zvuků, zapni Doprovodnou kapelu a přidej efekty.",
+        "step1": "Vyber nástroj nahoře vlevo (hvězdičkou ★ uložíš oblíbené) a zkus přepínač „1-Prst akord → Power Chord (5)“ pro okamžité metalové riffy.",
+        "step2": "Spusť Doprovodnou kapelu vpravo a použij spodní Bicí pady (fungují myší i ze spodní řady Launchpadu) nebo Zvukové efekty.",
+        "step3": "Kroutíš-li efekty dole (Filtr, Zkreslení, Ozvěna, Prostor), klikni na „Učit MIDI“ a pohni kolečkem na svém MIDI kontroleru."
+      },
+      "frankensound": {
+        "short": "Zvuková laboratoř s 5 šasi, bleskem ZAP IT! a sdílitelnými Patch Kartami.",
+        "summary": "Vyrob si vlastní unikátní syntezátorový zvuk a ulož ho přímo do knihovny pro HRANÍ i STUDIO.",
+        "step1": "Zapni „▶ Testovací Riff“ nahoře, ať zvuk pořád hraje, a klikej na žluté tlačítko OŽIVIT! (ZAP IT) — každý klik vyrobí nový zvuk.",
+        "step2": "Přepínej mezi 5 šasi (MUG-61, POLY-84, IRON-FX, CHIP-8, STITCH) a najeď myší na libovolný knob pro nápovědu dole.",
+        "step3": "Klikni na „Uložit“ (objeví se v HRANÍ) nebo „Sdílet Patch Kartu“ pro stažení sběratelské PNG karty a odkazu pro kamarády."
+      },
+      "learn": {
+        "short": "Arkádová výuková hra s 45+ skladbami, body, hvězdami a MIDI Akademií.",
+        "summary": "Zábavná klávesová hra ve stylu Synthesia / Melodics se sbíráním bodů, x4 OVERDRIVE a 3 zlatými hvězdami.",
+        "step1": "Vyber skladbu vlevo, klikni na „Ukázka“ pro rychlý poslech, pak stiskni „Hrát“ — hra tě odpočítá 3-2-1-GO!",
+        "step2": "Režim ARKÁDA jede v tempu s bicími; pokud je skladba těžká, přepni na „Trénink (Čekat)“ nebo sniž rychlost na 70 %.",
+        "step3": "Přetáhni sem jakýkoliv vlastní .mid soubor nebo vyzkoušej 8 krátkých interaktivních misí v MIDI & Sound Akademii."
+      },
+      "studio": {
+        "short": "8/16stopý Clip Launcher, Piano Roll, Mikrofonní Sampler a export .WAV.",
+        "summary": "Slož vlastní track ze smyček během minuty, nahraj vlastní hlas do sampleru a vyexportuj hotový .WAV.",
+        "step1": "Klikni na žluté „⚡ Rychlý Banger“ pro okamžitý 4stopý základ, nebo klikáním spouštěj jednotlivé klipy a Scény.",
+        "step2": "Kliknutím na klip otevřeš dole Mini Piano Roll, kde klikáním kreslíš noty — nebo přepni na Mikrofonní Sampler a nahraj vlastní zvuk.",
+        "step3": "Hotový track vyexportuj tlačítkem „Export .WAV“ nebo „Stems (.ZIP)“, případně natoč 9:16 video přes Banger Reel v hlavičce."
+      },
+      "soundhub": {
+        "short": "Expanzní balíčky (CC0), import .SF2/.WAV, .bbspack a pluginy WAM2/VST3.",
+        "summary": "Rozšiř studio o další zvukové balíčky jedním klikem, načti vlastní SoundFonty (.sf2) nebo vlož efektové pluginy.",
+        "step1": "V záložce Balíčky nainstaluj zdarma další zvukové banky (SNES, Metal, Ambient, Lo-Fi).",
+        "step2": "V záložce Import přetáhni vlastní .sf2 SoundFont, .wav/.mp3 vzorek nebo kamarádův .bbspack.",
+        "step3": "V záložce Pluginy zapni živé webové WAM2 efekty (Amp Sim, Chorus, Bit-Shredder) nebo na desktopu skenuj Windows VST3."
+      },
+      "profile": {
+        "short": "Profily (Borkk), barvy studia, XP hodnosti, Streak, Skill Tree a licence.",
+        "summary": "Sleduj svůj postup od Sound Explorera po Banger Bosse, měň neonovou barvu celého studia a plň denní úkoly.",
+        "step1": "Přepínej barevný akcent studia (Neon Cyan, Crimson Metal, Pixel Violet, Toxic Acid) nebo vytvoř další profil pro sourozence/kamaráda.",
+        "step2": "Sleduj Denní jiskru (3 malé úkoly denně), Týdenní Boss výzvu a svůj Strom dovedností.",
+        "step3": "V dolní části můžeš přepínat náhled FREE vs BBS PRO nebo zadat offline PRO klíč."
+      }
     }
   },
   "soundhub": {

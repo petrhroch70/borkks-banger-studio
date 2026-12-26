@@ -7,10 +7,12 @@ import {
   Flame,
   Gamepad2,
   GraduationCap,
+  Headphones,
   Pause,
   Play,
   Repeat,
   RotateCcw,
+  Share2,
   Star,
   Trash2,
   Upload,
@@ -19,13 +21,16 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { STARTER_LEARN_SONGS } from '../../assets/songs/songLibrary';
 import type { LearnSong, SongCollectionId } from '../../assets/songs/types';
+import { HelpTooltip } from '../../components/HelpTooltip';
 import {
   buildLearnSongFromMidi,
   parseMidiFilePreview,
   type ParsedMidiPreview,
 } from '../../core/audio/midiFileImporter';
 import { detectChordName } from '../../core/audio/musicTheory';
+import { getRankForXp } from '../../core/gamification/gamificationEngine';
 import type { LearnSessionResult } from '../../core/learn/learnEvaluator';
+import { downloadLearnScoreCardPng } from '../../core/viral/scoreCard';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore } from '../../store/useStudioStore';
 import {
@@ -63,6 +68,7 @@ export function LearnView() {
   const [handMode, setHandMode] = useState<LearnHandMode>('right');
   // Fun Arcade / Flow mode by default! Practice (Wait Mode) is 1-click switchable.
   const [waitMode, setWaitMode] = useState(false);
+  const [demoListenMode, setDemoListenMode] = useState(false);
   const [backingDrums, setBackingDrums] = useState(true);
   const [loopEnabled, setLoopEnabled] = useState(false);
   const [loopStartBar, setLoopStartBar] = useState(1);
@@ -125,6 +131,7 @@ export function LearnView() {
   const handleSelectSong = (song: LearnSong) => {
     setSelectedSongId(song.id);
     setPlaying(false);
+    setDemoListenMode(false);
     setLastResult(null);
     setMeasureBeat(0);
     setResetToken((n) => n + 1);
@@ -136,6 +143,10 @@ export function LearnView() {
     if (!snap.audioUnlocked) {
       await unlockAudio();
     }
+    if (demoListenMode) {
+      setDemoListenMode(false);
+      setResetToken((n) => n + 1);
+    }
     if (!playing && lastResult) {
       setResetToken((n) => n + 1);
     }
@@ -144,10 +155,26 @@ export function LearnView() {
     setPlaying((p) => !p);
   };
 
+  const handleToggleDemoListen = async () => {
+    if (!snap.audioUnlocked) {
+      await unlockAudio();
+    }
+    if (demoListenMode && playing) {
+      setPlaying(false);
+      setDemoListenMode(false);
+      return;
+    }
+    setLastResult(null);
+    setDemoListenMode(true);
+    setResetToken((n) => n + 1);
+    setPlaying(true);
+  };
+
   const handleRestart = async () => {
     if (!snap.audioUnlocked) {
       await unlockAudio();
     }
+    setDemoListenMode(false);
     setLastResult(null);
     setResetToken((n) => n + 1);
     setMeasureBeat(0);
@@ -167,6 +194,10 @@ export function LearnView() {
 
   const handleComplete = async (res: LearnSessionResult) => {
     setPlaying(false);
+    if (demoListenMode) {
+      setDemoListenMode(false);
+      return;
+    }
     const { isNewRecord } = await recordLearnResult(res);
     setLastResult({ ...res, isNewRecord });
   };
@@ -479,6 +510,22 @@ export function LearnView() {
                   <RotateCcw className="h-4 w-4" />
                 </button>
 
+                {/* Demo Listen Preview Button */}
+                <HelpTooltip text={t('tooltips.demoListen')}>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleDemoListen()}
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                      demoListenMode && playing
+                        ? 'border-fuchsia-400 bg-fuchsia-500/25 text-fuchsia-200'
+                        : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-fuchsia-400/60 hover:text-white'
+                    }`}
+                  >
+                    <Headphones className="h-3.5 w-3.5" />
+                    <span>{demoListenMode && playing ? t('learn.stopDemo') : t('learn.listenDemo')}</span>
+                  </button>
+                </HelpTooltip>
+
                 {/* Prominent 2-mode switch: ARCADE (Flow) vs PRACTICE (Wait Mode) */}
                 <div className="flex overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950 text-[11px] font-black">
                   <button
@@ -591,12 +638,20 @@ export function LearnView() {
               </div>
             </div>
 
-            {/* Song Info + A-B Loop Bar */}
+            {/* Song Info + Hand Color Legend + A-B Loop Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-1.5 text-xs">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-black text-zinc-100">{activeSong.title}</span>
                 <span className="text-[11px] text-zinc-400">
                   ({activeSong.bpm} BPM • {activeSong.keyLabel})
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-300">
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: theme.hex }} />
+                  {t('learn.hands.right')}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-300">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-orange-500" />
+                  {t('learn.hands.left')}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -653,7 +708,9 @@ export function LearnView() {
               speedPercent={speedPercent}
               handMode={handMode}
               waitMode={waitMode}
+              demoListenMode={demoListenMode}
               backingDrums={backingDrums}
+              latencyOffsetMs={activeProfile.latencyOffsetMs ?? 0}
               loopEnabled={loopEnabled}
               loopStartBeat={(loopStartBar - 1) * 4}
               loopEndBeat={loopEndBar * 4}
@@ -707,7 +764,23 @@ export function LearnView() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadLearnScoreCardPng(
+                          lastResult,
+                          activeProfile.name,
+                          getRankForXp(snap.gamification.xp).name,
+                          activeProfile.studioTitle,
+                          theme.hex
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/50 bg-fuchsia-500/15 px-3 py-2 text-xs font-bold text-fuchsia-200 hover:bg-fuchsia-500/25"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>{t('learn.shareScorePng')}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleRestart()}

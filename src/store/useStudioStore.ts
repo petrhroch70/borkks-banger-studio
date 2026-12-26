@@ -14,7 +14,12 @@ import type { SkillBranchId } from '../core/gamification/gamificationEngine';
 import type { FeatureKey } from '../core/licensing/FeatureGate';
 import type { LearnSessionResult } from '../core/learn/learnEvaluator';
 import type { MidiNormalizedEvent } from '../core/midi/types';
-import { getStudioRuntime, type StudioRuntimeSnapshot } from '../core/runtime/StudioRuntime';
+import type { DrumPadKind } from '../core/runtime/drumPadDefaults';
+import {
+  getStudioRuntime,
+  type OneFingerChordMode,
+  type StudioRuntimeSnapshot,
+} from '../core/runtime/StudioRuntime';
 import { useProfileStore } from './useProfileStore';
 
 export type KeyboardRangeMode = '61' | '3oct' | '2oct';
@@ -41,6 +46,7 @@ interface StudioStoreState {
   selectedScale: ScaleId;
   midiMonitorOpen: boolean;
   bluetoothNoticeDismissed: boolean;
+  favoritePresetIds: string[];
   snapshot: StudioRuntimeSnapshot;
 
   initRuntime: () => Promise<void>;
@@ -50,6 +56,12 @@ interface StudioStoreState {
   setSelectedScale: (scale: ScaleId) => void;
   setMidiMonitorOpen: (open: boolean) => void;
   dismissBluetoothNotice: () => void;
+  toggleFavoritePreset: (presetId: string) => void;
+  setOneFingerMode: (mode: OneFingerChordMode) => void;
+  startDrumPadLearn: (kind: DrumPadKind) => void;
+  resetDrumPadMappings: () => void;
+  syncLaunchpadPlayDrumPads: () => void;
+  generateInstantStudioBanger: (style?: 'metal' | 'pixel' | 'cyberpunk' | 'grunge') => Promise<void>;
   getSpectrumLevels: (barCount?: number) => number[];
   getWaveformSamples: () => number[];
   setPlayVoiceMode: (mode: 'preset' | 'franken' | 'sf2') => void;
@@ -149,12 +161,25 @@ interface StudioStoreState {
 }
 
 const BT_NOTICE_STORAGE_KEY = 'bbs_bt_latency_notice_dismissed';
+const FAVORITES_STORAGE_KEY = 'bbs_favorite_presets_v1';
 
 function readBtNoticeDismissed(): boolean {
   try {
     return typeof window !== 'undefined' && window.localStorage.getItem(BT_NOTICE_STORAGE_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+function readFavoritePresets(): string[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) return ['voxel-felt-piano', 'drop-d-numetal-chug', 'boss-battle-lead'];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
   }
 }
 
@@ -174,6 +199,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   selectedScale: 'none',
   midiMonitorOpen: false,
   bluetoothNoticeDismissed: readBtNoticeDismissed(),
+  favoritePresetIds: readFavoritePresets(),
   snapshot: initialRuntime.getSnapshot(),
 
   initRuntime: async () => {
@@ -220,6 +246,23 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     }
     set({ bluetoothNoticeDismissed: true });
   },
+
+  toggleFavoritePreset: (presetId) => {
+    const cur = get().favoritePresetIds;
+    const next = cur.includes(presetId) ? cur.filter((id) => id !== presetId) : [...cur, presetId];
+    try {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    set({ favoritePresetIds: next });
+  },
+
+  setOneFingerMode: (mode) => getStudioRuntime().setOneFingerMode(mode),
+  startDrumPadLearn: (kind) => getStudioRuntime().startDrumPadLearn(kind),
+  resetDrumPadMappings: () => getStudioRuntime().resetDrumPadMappings(),
+  syncLaunchpadPlayDrumPads: () => getStudioRuntime().syncLaunchpadPlayDrumPads(),
+  generateInstantStudioBanger: (style) => getStudioRuntime().generateInstantStudioBanger(style),
 
   getSpectrumLevels: (barCount = 16) => getStudioRuntime().getSpectrumLevels(barCount),
 

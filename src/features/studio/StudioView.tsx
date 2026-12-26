@@ -10,9 +10,11 @@ import {
   Square,
   Trash2,
   Volume2,
+  Zap,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HelpTooltip } from '../../components/HelpTooltip';
 import type { StudioQuantizeMode } from '../../core/audio/StudioEngine';
 import { saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
@@ -51,6 +53,7 @@ export function StudioView() {
   const exportStudioStemsZip = useStudioStore((s) => s.exportStudioStemsZip);
   const setStudioTrackCount = useStudioStore((s) => s.setStudioTrackCount);
   const setStudioLaunchpadBank = useStudioStore((s) => s.setStudioLaunchpadBank);
+  const generateInstantStudioBanger = useStudioStore((s) => s.generateInstantStudioBanger);
   const isFeatureAllowed = useStudioStore((s) => s.isFeatureAllowed);
 
   const activeProfile = useProfileStore(
@@ -129,6 +132,17 @@ export function StudioView() {
             {t('studio.stopAll')}
           </button>
 
+          <HelpTooltip text={t('tooltips.instantBanger')}>
+            <button
+              type="button"
+              onClick={() => void generateInstantStudioBanger()}
+              className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-2 text-xs font-black uppercase text-zinc-950 shadow-[0_0_14px_rgba(251,191,36,0.35)] transition hover:bg-amber-300 active:scale-95"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              <span>{t('studio.instantBanger')}</span>
+            </button>
+          </HelpTooltip>
+
           <label className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-300">
             <span className="font-mono font-bold text-cyan-300">{studio.project.bpm} BPM</span>
             <input
@@ -154,15 +168,17 @@ export function StudioView() {
             {t('studio.metronome')}
           </button>
 
-          <select
-            value={studio.project.quantize}
-            onChange={(e) => setStudioQuantize(e.target.value as StudioQuantizeMode)}
-            className="rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs font-bold text-zinc-200"
-          >
-            <option value="off">{t('studio.quantizeOff')}</option>
-            <option value="1/8">{t('studio.quantize8')}</option>
-            <option value="1/16">{t('studio.quantize16')}</option>
-          </select>
+          <HelpTooltip text={t('tooltips.quantize')}>
+            <select
+              value={studio.project.quantize}
+              onChange={(e) => setStudioQuantize(e.target.value as StudioQuantizeMode)}
+              className="rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs font-bold text-zinc-200"
+            >
+              <option value="off">{t('studio.quantizeOff')}</option>
+              <option value="1/8">{t('studio.quantize8')}</option>
+              <option value="1/16">{t('studio.quantize16')}</option>
+            </select>
+          </HelpTooltip>
 
           <select
             value={studio.project.loopBars}

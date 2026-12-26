@@ -16,9 +16,15 @@ export class BangerReelRecorder {
   private chunks: Blob[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private startedAt = 0;
+  private accumulatedSec = 0;
+  private paused = false;
 
   static isSupported(): boolean {
     return typeof MediaRecorder !== 'undefined';
+  }
+
+  isPaused(): boolean {
+    return this.paused;
   }
 
   start(options: BangerReelRecorderOptions): boolean {
@@ -43,6 +49,8 @@ export class BangerReelRecorder {
       const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
 
       this.chunks = [];
+      this.accumulatedSec = 0;
+      this.paused = false;
       this.recorder = mimeType
         ? new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 4_500_000 })
         : new MediaRecorder(combined);
@@ -56,6 +64,7 @@ export class BangerReelRecorder {
           clearInterval(this.timer);
           this.timer = null;
         }
+        this.paused = false;
         const blob = new Blob(this.chunks, { type: 'video/webm' });
         options.onFinished?.(blob);
       };
@@ -65,7 +74,8 @@ export class BangerReelRecorder {
       this.recorder.start(250);
 
       this.timer = setInterval(() => {
-        const elapsed = (performance.now() - this.startedAt) / 1000;
+        if (this.paused) return;
+        const elapsed = this.accumulatedSec + (performance.now() - this.startedAt) / 1000;
         options.onTick?.(Math.min(maxSec, elapsed));
         if (elapsed >= maxSec) {
           this.stop();
@@ -79,11 +89,30 @@ export class BangerReelRecorder {
     }
   }
 
+  pause(): void {
+    if (!this.recorder || this.recorder.state !== 'recording' || this.paused) return;
+    this.accumulatedSec += (performance.now() - this.startedAt) / 1000;
+    this.paused = true;
+    if (typeof this.recorder.pause === 'function') {
+      this.recorder.pause();
+    }
+  }
+
+  resume(): void {
+    if (!this.recorder || !this.paused) return;
+    this.startedAt = performance.now();
+    this.paused = false;
+    if (this.recorder.state === 'paused' && typeof this.recorder.resume === 'function') {
+      this.recorder.resume();
+    }
+  }
+
   stop(): void {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
     }
+    this.paused = false;
     if (this.recorder && this.recorder.state !== 'inactive') {
       this.recorder.stop();
     }

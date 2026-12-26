@@ -5,6 +5,7 @@ import {
   FlaskConical,
   Gauge,
   GraduationCap,
+  HelpCircle,
   Keyboard,
   Package,
   Play,
@@ -18,6 +19,8 @@ import { useTranslation } from 'react-i18next';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore, type AppSectionId } from '../store/useStudioStore';
 import { BangerReelModal } from './BangerReelModal';
+import { ContextualHelpModal } from './ContextualHelpModal';
+import { HelpTooltip } from './HelpTooltip';
 import { LatencyCalibrationModal } from './LatencyCalibrationModal';
 import { SpectrumVisualizer } from './SpectrumVisualizer';
 
@@ -43,6 +46,7 @@ export function Header() {
   const { t, i18n } = useTranslation();
   const [reelModalOpen, setReelModalOpen] = useState(false);
   const [calibModalOpen, setCalibModalOpen] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -135,56 +139,75 @@ export function Header() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setCalibModalOpen(true)}
-            title={t('calibration.title')}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-bold text-zinc-300 transition hover:border-cyan-400 hover:text-white"
-          >
-            <Gauge className="h-3.5 w-3.5 text-cyan-400" />
-            <span className="hidden xl:inline">{activeProfile.latencyOffsetMs ?? 0}ms</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setReelModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/15 px-2 py-1 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25"
-          >
-            <Film className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">{t('reels.button')}</span>
-          </button>
-
-          {currentLang === 'cs' && (
+          <HelpTooltip text={t('tooltips.calibration')} align="right">
             <button
               type="button"
-              onClick={() => setShowEnStudioTerms(!showEnStudioTerms)}
-              className={`hidden items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition sm:inline-flex ${
-                showEnStudioTerms
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+              onClick={() => setCalibModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-bold text-zinc-300 transition hover:border-cyan-400 hover:text-white"
+            >
+              <Gauge className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="hidden xl:inline">{activeProfile.latencyOffsetMs ?? 0}ms</span>
+            </button>
+          </HelpTooltip>
+
+          <HelpTooltip text={t('tooltips.bangerReel')} align="right">
+            <button
+              type="button"
+              onClick={() => setReelModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/15 px-2 py-1 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25"
+            >
+              <Film className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">{t('reels.button')}</span>
+            </button>
+          </HelpTooltip>
+
+          {currentLang === 'cs' && (
+            <HelpTooltip text={t('tooltips.enTerms')} align="right">
+              <button
+                type="button"
+                onClick={() => setShowEnStudioTerms(!showEnStudioTerms)}
+                className={`hidden items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition sm:inline-flex ${
+                  showEnStudioTerms
+                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                    : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <span>{t('header.enTerms')}</span>
+              </button>
+            </HelpTooltip>
+          )}
+
+          <HelpTooltip text={t('tooltips.virtualMidi')} align="right">
+            <button
+              type="button"
+              onClick={() => setVirtualMidiEnabled(!virtualMidiEnabled)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                virtualMidiEnabled
+                  ? theme.badgeClass
                   : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <span>{t('header.enTerms')}</span>
+              <Keyboard className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t('header.virtualMidi')}</span>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  virtualMidiEnabled ? 'bg-emerald-400' : 'bg-zinc-600'
+                }`}
+              />
             </button>
-          )}
+          </HelpTooltip>
 
-          <button
-            type="button"
-            onClick={() => setVirtualMidiEnabled(!virtualMidiEnabled)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-              virtualMidiEnabled
-                ? theme.badgeClass
-                : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Keyboard className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t('header.virtualMidi')}</span>
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                virtualMidiEnabled ? 'bg-emerald-400' : 'bg-zinc-600'
-              }`}
-            />
-          </button>
+          <HelpTooltip text={t('tooltips.helpButton')} align="right">
+            <button
+              type="button"
+              onClick={() => setHelpModalOpen(true)}
+              aria-label={t('help.title')}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-bold text-zinc-300 transition hover:border-cyan-400 hover:text-white"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="hidden 2xl:inline">{t('help.shortBtn')}</span>
+            </button>
+          </HelpTooltip>
 
           <div className="flex overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 text-[11px] font-bold">
             <button
@@ -224,6 +247,7 @@ export function Header() {
       </header>
       <BangerReelModal open={reelModalOpen} onClose={() => setReelModalOpen(false)} />
       <LatencyCalibrationModal open={calibModalOpen} onClose={() => setCalibModalOpen(false)} />
+      <ContextualHelpModal open={helpModalOpen} onClose={() => setHelpModalOpen(false)} />
     </>
   );
 }

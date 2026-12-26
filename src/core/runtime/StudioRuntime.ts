@@ -1,5 +1,5 @@
 import type { LearnSong } from '../../assets/songs/types';
-import type { OneShotFxKind } from '../../assets/sounds/oneShotFx';
+import { ONE_SHOT_FX_BANK, type OneShotFxKind } from '../../assets/sounds/oneShotFx';
 import { AudioEngine } from '../audio/AudioEngine';
 import { MicSampler, type MicSamplerState } from '../audio/MicSampler';
 import {
@@ -60,7 +60,13 @@ import {
 } from '../plugins/WebPluginHost';
 import { createBbsPackBlob, parseBbsPackJson } from '../storage/bbsPack';
 import { SOUND_HUB_CATALOG } from '../storage/soundHubCatalog';
+import {
+  DEFAULT_DRUM_PAD_MIDI_MAP,
+  type DrumPadKind,
+} from './drumPadDefaults';
 import { createStorageAdapter, type StorageAdapter } from '../storage/StorageAdapter';
+
+export type OneFingerChordMode = 'off' | 'power' | 'minor' | 'major';
 
 export interface StudioRuntimeSnapshot {
   audioUnlocked: boolean;
@@ -68,6 +74,10 @@ export interface StudioRuntimeSnapshot {
   virtualMidiEnabled: boolean;
   virtualOctave: number;
   activePresetId: string;
+  oneFingerMode: OneFingerChordMode;
+  drumPadMidiNotes: Record<DrumPadKind, number>;
+  learningDrumPadKind: DrumPadKind | null;
+  lastTriggeredDrumPad: { kind: DrumPadKind; seq: number } | null;
   masterVolume: number;
   pitchBend: number;
   modWheel: number;
@@ -134,6 +144,12 @@ export class StudioRuntime {
   private initialized = false;
   private activeNotes = new Set<number>();
   private activeNoteVelocities = new Map<number, number>();
+  private oneFingerMode: OneFingerChordMode = 'off';
+  private oneFingerHeldMap = new Map<number, number[]>();
+  private drumPadMidiNotes: Record<DrumPadKind, number> = { ...DEFAULT_DRUM_PAD_MIDI_MAP };
+  private learningDrumPadKind: DrumPadKind | null = null;
+  private lastTriggeredDrumPad: { kind: DrumPadKind; seq: number } | null = null;
+  private drumPadSeq = 0;
   private pitchBend = 0;
   private modWheel = 0;
   private sustainDown = false;
@@ -294,6 +310,10 @@ export class StudioRuntime {
       virtualMidiEnabled: this.virtualMidi.isEnabled(),
       virtualOctave: this.virtualMidi.getBaseOctave(),
       activePresetId: this.audio.getActivePreset().id,
+      oneFingerMode: this.oneFingerMode,
+      drumPadMidiNotes: { ...this.drumPadMidiNotes },
+      learningDrumPadKind: this.learningDrumPadKind,
+      lastTriggeredDrumPad: this.lastTriggeredDrumPad,
       masterVolume: this.audio.getMasterVolume(),
       pitchBend: this.pitchBend,
       modWheel: this.modWheel,
@@ -398,6 +418,62 @@ export class StudioRuntime {
   ): Promise<void> {
     if (!this.audio.isUnlocked()) await this.unlockAudio();
     this.audio.triggerDrumPadKind(kind, velocity);
+    if (kind in this.drumPadMidiNotes) {
+      this.drumPadSeq += 1;
+      this.lastTriggeredDrumPad = { kind: kind as DrumPadKind, seq: this.drumPadSeq };
+      this.emitSnapshot();
+    }
+  }
+
+  setOneFingerMode(mode: OneFingerChordMode): void {
+    // Release any currently expanded chord notes cleanly before switching mode
+    for (const notes of this.oneFingerHeldMap.values()) {
+      for (const n of notes) {
+        this.activeNotes.delete(n);
+        this.activeNoteVelocities.delete(n);
+        this.audio.noteOff(n);
+      }
+    }
+    this.oneFingerHeldMap.clear();
+    this.oneFingerMode = mode;
+    this.emitSnapshot();
+  }
+
+  startDrumPadLearn(kind: DrumPadKind): void {
+    this.learningDrumPadKind = this.learningDrumPadKind === kind ? null : kind;
+    this.emitSnapshot();
+  }
+
+  resetDrumPadMappings(): void {
+    this.drumPadMidiNotes = { ...DEFAULT_DRUM_PAD_MIDI_MAP };
+    this.learningDrumPadKind = null;
+    this.syncLaunchpadPlayDrumPads();
+    this.emitSnapshot();
+  }
+
+  /** Lights up the bottom row of a connected Launchpad Mini [MK3] to mirror the 8 studio drum pads. */
+  syncLaunchpadPlayDrumPads(): void {
+    const colors: Readonly<Record<DrumPadKind, { r: number; g: number; b: number }>> = {
+      kick: { r: 127, g: 18, b: 38 },
+      snare: { r: 127, g: 55, b: 8 },
+      hihatClosed: { r: 120, g: 105, b: 10 },
+      hihatOpen: { r: 75, g: 120, b: 20 },
+      tomLow: { r: 12, g: 105, b: 120 },
+      tomHigh: { r: 22, g: 85, b: 127 },
+      crash: { r: 85, g: 35, b: 127 },
+      sub808: { r: 120, g: 24, b: 85 },
+    };
+    (Object.keys(this.drumPadMidiNotes) as DrumPadKind[]).forEach((kind) => {
+      const note = this.drumPadMidiNotes[kind];
+      this.midiRouter.setLaunchpadPadRgb(note, colors[kind]);
+    });
+  }
+
+  async generateInstantStudioBanger(
+    style?: 'metal' | 'pixel' | 'cyberpunk' | 'grunge'
+  ): Promise<void> {
+    if (!this.audio.isUnlocked()) await this.unlockAudio();
+    this.studioEngine.generateInstantBanger(style);
   }
 
   async playCalibrationPulse(): Promise<void> {
@@ -1158,23 +1234,37 @@ export class StudioRuntime {
   private handleMidiEvent(event: MidiNormalizedEvent): void {
     switch (event.type) {
       case 'noteOn': {
-        this.activeNotes.add(event.note);
-        this.activeNoteVelocities.set(event.note, event.velocity);
-        if (this.audio.isUnlocked()) {
-          if (this.micChromaticActive && this.micSampler.getState().hasSample) {
-            this.micSampler.playChromaticNote(event.note, event.velocity);
-          } else {
-            this.audio.noteOn(event.note, event.velocity);
-          }
-        } else {
-          // Safely unlock Web Audio on first keyboard/MIDI user gesture and trigger the note
-          void this.unlockAudio().then((ok) => {
-            if (!ok) return;
+        // If user is learning a drum pad mapping from any MIDI keyboard/pad controller, bind it now!
+        if (this.learningDrumPadKind) {
+          this.drumPadMidiNotes[this.learningDrumPadKind] = event.note;
+          this.learningDrumPadKind = null;
+          this.syncLaunchpadPlayDrumPads();
+          this.emitSnapshot();
+          break;
+        }
+
+        const expanded = this.expandNoteForOneFingerMode(event.note);
+        this.oneFingerHeldMap.set(event.note, expanded);
+        for (const n of expanded) {
+          this.activeNotes.add(n);
+          this.activeNoteVelocities.set(n, event.velocity);
+        }
+
+        const triggerExpanded = () => {
+          for (const n of expanded) {
             if (this.micChromaticActive && this.micSampler.getState().hasSample) {
-              this.micSampler.playChromaticNote(event.note, event.velocity);
+              this.micSampler.playChromaticNote(n, event.velocity);
             } else {
-              this.audio.noteOn(event.note, event.velocity);
+              this.audio.noteOn(n, event.velocity);
             }
+          }
+        };
+
+        if (this.audio.isUnlocked()) {
+          triggerExpanded();
+        } else {
+          void this.unlockAudio().then((ok) => {
+            if (ok) triggerExpanded();
           });
         }
         this.studioEngine.recordIncomingMidiNote(event.deviceId, event.note, event.velocity);
@@ -1182,18 +1272,65 @@ export class StudioRuntime {
         break;
       }
       case 'noteOff': {
-        this.activeNotes.delete(event.note);
-        this.activeNoteVelocities.delete(event.note);
-        if (this.micChromaticActive && this.micSampler.getState().hasSample) {
-          this.micSampler.releaseChromaticNote(event.note);
-        } else {
-          this.audio.noteOff(event.note);
+        const expanded = this.oneFingerHeldMap.get(event.note) ?? [event.note];
+        this.oneFingerHeldMap.delete(event.note);
+        for (const n of expanded) {
+          this.activeNotes.delete(n);
+          this.activeNoteVelocities.delete(n);
+          if (this.micChromaticActive && this.micSampler.getState().hasSample) {
+            this.micSampler.releaseChromaticNote(n);
+          } else {
+            this.audio.noteOff(n);
+          }
         }
         this.emitSnapshot();
         break;
       }
       case 'pad': {
-        // Map 8x8 pads to chromatic/drum notes starting at C2 (36) for immediate playability
+        // Allow MIDI Learn binding of any hardware pad to one of the 8 studio drum pads
+        if (event.pressed && this.learningDrumPadKind) {
+          this.drumPadMidiNotes[this.learningDrumPadKind] = event.note;
+          this.learningDrumPadKind = null;
+          this.syncLaunchpadPlayDrumPads();
+          this.emitSnapshot();
+          break;
+        }
+
+        // Check if this hardware pad is mapped 1:1 to one of the 8 clean studio drum pads
+        const matchedDrumKind = (Object.keys(this.drumPadMidiNotes) as DrumPadKind[]).find(
+          (k) => this.drumPadMidiNotes[k] === event.note
+        );
+        if (matchedDrumKind) {
+          if (event.pressed) {
+            const playHit = () => this.audio.triggerDrumPadKind(matchedDrumKind, event.velocity || 0.9);
+            if (this.audio.isUnlocked()) playHit();
+            else void this.unlockAudio().then((ok) => ok && playHit());
+            this.drumPadSeq += 1;
+            this.lastTriggeredDrumPad = { kind: matchedDrumKind, seq: this.drumPadSeq };
+            this.midiRouter.setLaunchpadPadRgb(event.note, { r: 127, g: 127, b: 127 });
+          } else {
+            this.syncLaunchpadPlayDrumPads();
+          }
+          this.emitSnapshot();
+          break;
+        }
+
+        // Row 2 of Launchpad (row === 1, cols 0..7) triggers the first 8 clean One-Shot FX!
+        if (event.row === 1 && event.col >= 0 && event.col < 8) {
+          const fx = ONE_SHOT_FX_BANK[event.col];
+          if (fx && event.pressed) {
+            const playFx = () => this.audio.triggerOneShotFx(fx.id);
+            if (this.audio.isUnlocked()) playFx();
+            else void this.unlockAudio().then((ok) => ok && playFx());
+            this.midiRouter.setLaunchpadPadRgb(event.note, { r: 120, g: 30, b: 127 });
+          } else if (!event.pressed) {
+            this.midiRouter.setLaunchpadPadRgb(event.note, { r: 18, g: 12, b: 36 });
+          }
+          this.emitSnapshot();
+          break;
+        }
+
+        // Remaining rows: chromatic/drum trigger fallback
         const mappedNote = 36 + event.row * 8 + event.col;
         if (event.pressed) {
           this.activeNotes.add(mappedNote);
@@ -1201,7 +1338,6 @@ export class StudioRuntime {
           if (this.audio.isUnlocked()) {
             this.audio.noteOn(mappedNote, event.velocity || 0.85);
           }
-          // Echo visual feedback to physical Launchpad Mini [MK3]
           this.midiRouter.setLaunchpadPadRgb(event.note, { r: 0, g: 120, b: 127 });
         } else {
           this.activeNotes.delete(mappedNote);
@@ -1282,6 +1418,19 @@ export class StudioRuntime {
       case 'sysex':
         break;
     }
+  }
+
+  private expandNoteForOneFingerMode(root: number): number[] {
+    if (this.oneFingerMode === 'power') {
+      return [root, root + 7, root + 12].filter((n) => n <= 127);
+    }
+    if (this.oneFingerMode === 'minor') {
+      return [root, root + 3, root + 7].filter((n) => n <= 127);
+    }
+    if (this.oneFingerMode === 'major') {
+      return [root, root + 4, root + 7].filter((n) => n <= 127);
+    }
+    return [root];
   }
 
   private cyclePreset(direction: 1 | -1): void {

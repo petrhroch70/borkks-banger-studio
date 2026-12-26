@@ -19,7 +19,9 @@ interface FallingNotesCanvasProps {
   speedPercent: number; // 40..120
   handMode: LearnHandMode;
   waitMode: boolean;
+  demoListenMode: boolean;
   backingDrums: boolean;
+  latencyOffsetMs: number;
   loopEnabled: boolean;
   loopStartBeat: number;
   loopEndBeat: number;
@@ -167,7 +169,9 @@ export function FallingNotesCanvas({
   speedPercent,
   handMode,
   waitMode,
+  demoListenMode,
   backingDrums,
+  latencyOffsetMs,
   loopEnabled,
   loopStartBeat,
   loopEndBeat,
@@ -192,7 +196,9 @@ export function FallingNotesCanvas({
     speedPercent,
     handMode,
     waitMode,
+    demoListenMode,
     backingDrums,
+    latencyOffsetMs,
     loopEnabled,
     loopStartBeat,
     loopEndBeat,
@@ -209,7 +215,9 @@ export function FallingNotesCanvas({
     speedPercent,
     handMode,
     waitMode,
+    demoListenMode,
     backingDrums,
+    latencyOffsetMs,
     loopEnabled,
     loopStartBeat,
     loopEndBeat,
@@ -299,10 +307,13 @@ export function FallingNotesCanvas({
       if (event.type !== 'noteOn') return;
 
       sim.activeKeys.add(event.note);
-      if (!cfg.playing || sim.finished) return;
+      if (!cfg.playing || sim.finished || cfg.demoListenMode) return;
 
       const effectiveBpm = cfg.song.bpm * (cfg.speedPercent / 100);
       const secPerBeat = 60 / Math.max(30, effectiveBpm);
+      const beatsPerSec = effectiveBpm / 60;
+      // Apply user-calibrated audio/visual latency compensation!
+      const compensatedBeat = sim.currentBeat - (cfg.latencyOffsetMs / 1000) * beatsPerSec;
       const hitWindowBeats = Math.max(0.55, 0.3 / secPerBeat);
 
       let bestNote: SongNoteEvent | null = null;
@@ -312,7 +323,7 @@ export function FallingNotesCanvas({
         if (sim.judgedIds.has(n.id)) continue;
         if (!isPlayerNote(n, cfg.handMode)) continue;
         if (n.midi !== event.note) continue;
-        const delta = Math.abs(n.startBeat - sim.currentBeat);
+        const delta = Math.abs(n.startBeat - compensatedBeat);
         if (delta <= hitWindowBeats && delta < bestDeltaBeats) {
           bestDeltaBeats = delta;
           bestNote = n;
@@ -433,7 +444,7 @@ export function FallingNotesCanvas({
         let shouldWait = false;
         sim.waitingForNotes.clear();
 
-        if (cfg.waitMode && sim.currentBeat >= -0.05) {
+        if (cfg.waitMode && !cfg.demoListenMode && sim.currentBeat >= -0.05) {
           for (const n of cfg.song.notes) {
             if (sim.judgedIds.has(n.id)) continue;
             if (!isPlayerNote(n)) continue;
@@ -446,6 +457,20 @@ export function FallingNotesCanvas({
 
         if (!shouldWait) {
           sim.currentBeat += dtSec * beatsPerSec;
+        }
+
+        // Demo Listen Mode: auto-play BOTH hands cleanly so player hears the song first
+        if (cfg.demoListenMode && sim.currentBeat >= 0) {
+          for (const n of cfg.song.notes) {
+            if (sim.auxPlayedIds.has(n.id)) continue;
+            if (n.startBeat <= sim.currentBeat && n.startBeat >= sim.currentBeat - 0.25) {
+              sim.auxPlayedIds.add(n.id);
+              const durSec = n.durationBeats / Math.max(0.5, beatsPerSec);
+              playAuxNote(n.midi, durSec, n.velocity * 0.88);
+              sim.activeKeys.add(n.midi);
+              window.setTimeout(() => sim.activeKeys.delete(n.midi), Math.max(120, durSec * 850));
+            }
+          }
         }
 
         // Countdown audio pulses (-4, -3, -2, -1)
@@ -476,7 +501,7 @@ export function FallingNotesCanvas({
         }
 
         // Auto-play accompaniment hand when practicing single hand
-        if (cfg.handMode !== 'both') {
+        if (!cfg.demoListenMode && cfg.handMode !== 'both') {
           for (const n of cfg.song.notes) {
             if (isPlayerNote(n) || sim.auxPlayedIds.has(n.id)) continue;
             if (n.startBeat <= sim.currentBeat && n.startBeat >= sim.currentBeat - 0.25) {
@@ -487,8 +512,8 @@ export function FallingNotesCanvas({
           }
         }
 
-        // Mark missed notes once past miss window (when not in Wait Mode)
-        if (!cfg.waitMode && sim.currentBeat >= 0) {
+        // Mark missed notes once past miss window (when not in Wait Mode or Demo Listen)
+        if (!cfg.waitMode && !cfg.demoListenMode && sim.currentBeat >= 0) {
           const missThresholdBeats = Math.max(0.45, 0.3 * beatsPerSec);
           for (const n of cfg.song.notes) {
             if (sim.judgedIds.has(n.id) || !isPlayerNote(n)) continue;
@@ -534,6 +559,25 @@ export function FallingNotesCanvas({
         // Check completion
         if (!cfg.loopEnabled && sim.currentBeat >= cfg.song.totalBeats + 1.5) {
           sim.finished = true;
+          if (cfg.demoListenMode) {
+            // In Demo Listen mode just stop cleanly without recording a fake score
+            sim.currentBeat = 0;
+            cfg.onComplete({
+              songId: cfg.song.id,
+              songTitle: cfg.song.title,
+              score: 0,
+              accuracyPercent: 0,
+              maxCombo: 0,
+              perfectCount: 0,
+              greatCount: 0,
+              goodCount: 0,
+              missCount: 0,
+              sections: [],
+              isNewRecord: false,
+              completedAt: Date.now(),
+            });
+            return;
+          }
           const totalJudged = sim.perfect + sim.great + sim.good + sim.miss;
           const hitTotal = sim.perfect + sim.great + sim.good;
           const accuracyPercent =

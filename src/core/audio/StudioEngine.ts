@@ -646,6 +646,104 @@ export class StudioEngine {
     }
   }
 
+  /** Generates a fresh, musical 4-track banger groove on 1 click so beginners hear instant magic. */
+  generateInstantBanger(style?: 'metal' | 'pixel' | 'cyberpunk' | 'grunge'): void {
+    const styles: ReadonlyArray<'metal' | 'pixel' | 'cyberpunk' | 'grunge'> = [
+      'metal',
+      'pixel',
+      'cyberpunk',
+      'grunge',
+    ];
+    const picked = style ?? styles[Math.floor(Math.random() * styles.length)]!;
+
+    const configs = {
+      metal: {
+        name: `Metal Riff #${Math.floor(10 + Math.random() * 89)}`,
+        bpm: 138,
+        roots: [40, 40, 43, 45], // E - E - G - A
+        leadScale: [64, 67, 69, 71, 74, 76],
+        kickSteps: [0, 2, 6, 8, 10, 14, 16, 18, 22, 24, 26, 28],
+        snareSteps: [4, 12, 20, 28],
+      },
+      pixel: {
+        name: `Pixel Boss #${Math.floor(10 + Math.random() * 89)}`,
+        bpm: 152,
+        roots: [38, 41, 45, 43], // Dm - F - A - G
+        leadScale: [62, 65, 67, 69, 72, 74],
+        kickSteps: [0, 4, 8, 12, 16, 20, 24, 28],
+        snareSteps: [4, 12, 20, 28, 30],
+      },
+      cyberpunk: {
+        name: `Cyber Pulse #${Math.floor(10 + Math.random() * 89)}`,
+        bpm: 122,
+        roots: [36, 36, 39, 43], // Cm - Cm - Eb - G
+        leadScale: [60, 63, 65, 67, 70, 72],
+        kickSteps: [0, 4, 8, 12, 16, 20, 24, 28],
+        snareSteps: [4, 12, 20, 28],
+      },
+      grunge: {
+        name: `Seattle Fuzz #${Math.floor(10 + Math.random() * 89)}`,
+        bpm: 114,
+        roots: [41, 46, 44, 48], // F - Bb - Ab - C
+        leadScale: [65, 68, 70, 72, 75, 77],
+        kickSteps: [0, 6, 8, 16, 22, 24],
+        snareSteps: [4, 12, 20, 28],
+      },
+    } as const;
+
+    const cfg = configs[picked];
+    const proj = createEmptyProject(cfg.name, cfg.bpm);
+    proj.loopBars = 2;
+
+    // Track 0: Drums
+    const drumNotes: StudioClipNote[] = [];
+    for (const s of cfg.kickSteps) drumNotes.push(makeNote(36, s, 1, 0.92));
+    for (const s of cfg.snareSteps) drumNotes.push(makeNote(38, s, 1, 0.88));
+    for (let s = 0; s < 32; s += 2) drumNotes.push(makeNote(42, s, 1, s % 4 === 0 ? 0.65 : 0.45));
+    proj.tracks[0]!.activeClipIndex = 0;
+    proj.tracks[0]!.clips[0].notes = drumNotes;
+
+    // Track 1: Driving Bass
+    const bassNotes: StudioClipNote[] = [];
+    for (let bar = 0; bar < 4; bar += 1) {
+      const root = cfg.roots[bar % cfg.roots.length]!;
+      const baseStep = bar * 8;
+      bassNotes.push(makeNote(root, baseStep, 2, 0.9));
+      bassNotes.push(makeNote(root, baseStep + 3, 2, 0.8));
+      bassNotes.push(makeNote(root + 12, baseStep + 6, 2, 0.78));
+    }
+    proj.tracks[1]!.activeClipIndex = 0;
+    proj.tracks[1]!.clips[0].notes = bassNotes;
+
+    // Track 3: Power Chords / Guitar
+    const chordNotes: StudioClipNote[] = [];
+    for (let bar = 0; bar < 4; bar += 1) {
+      const root = cfg.roots[bar % cfg.roots.length]! + 12;
+      const baseStep = bar * 8;
+      chordNotes.push(makeNote(root, baseStep, 4, 0.82));
+      chordNotes.push(makeNote(root + 7, baseStep, 4, 0.78));
+    }
+    proj.tracks[3]!.activeClipIndex = 0;
+    proj.tracks[3]!.clips[0].notes = chordNotes;
+
+    // Track 5: Catchy Lead Melody (musical motif from chosen scale)
+    const leadNotes: StudioClipNote[] = [];
+    const motifSteps = [0, 2, 4, 8, 10, 12, 16, 18, 20, 24, 26, 28];
+    motifSteps.forEach((step, idx) => {
+      const pickIdx =
+        idx % 4 === 0
+          ? 0
+          : Math.min(cfg.leadScale.length - 1, Math.floor(Math.random() * cfg.leadScale.length));
+      const note = cfg.leadScale[pickIdx]!;
+      leadNotes.push(makeNote(note, step, idx % 3 === 2 ? 4 : 2, 0.86));
+    });
+    proj.tracks[5]!.activeClipIndex = 0;
+    proj.tracks[5]!.clips[0].notes = leadNotes;
+
+    this.loadProject(proj);
+    this.start();
+  }
+
   private emit(): void {
     const snap = this.getState();
     for (const fn of this.listeners) fn(snap);

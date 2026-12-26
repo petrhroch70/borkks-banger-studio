@@ -1,17 +1,20 @@
 import {
   Check,
   Info,
+  Play,
   Radio,
   Redo2,
   Save,
   Share2,
   Sliders,
+  Square,
   Trash2,
   Undo2,
   Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HelpTooltip } from '../../components/HelpTooltip';
 import { RotaryKnob } from '../../components/RotaryKnob';
 import {
   getFrankenKnobValue,
@@ -90,6 +93,8 @@ export function FrankensoundView() {
   const [patchNameInput, setPatchNameInput] = useState('');
   const [saveFeedback, setSaveFeedback] = useState(false);
   const [shareFeedback, setShareFeedback] = useState(false);
+  const [testRiffPlaying, setTestRiffPlaying] = useState(false);
+  const riffNoteRef = useRef<number | null>(null);
 
   const factoryPatches = useStudioStore((s) => s.factoryFrankenPatches);
   const snap = useStudioStore((s) => s.snapshot);
@@ -138,6 +143,40 @@ export function FrankensoundView() {
     () => factoryPatches.filter((p) => p.chassis === patch.chassis),
     [factoryPatches, patch.chassis]
   );
+
+  // Built-in looping Test Riff so user hears ZAP IT! & knob tweaks live hands-free
+  useEffect(() => {
+    if (!testRiffPlaying) {
+      if (riffNoteRef.current !== null) {
+        noteOff(riffNoteRef.current);
+        riffNoteRef.current = null;
+      }
+      return;
+    }
+    const riffNotes = [52, 55, 57, 59, 64, 59, 57, 55]; // Catchy E-minor synth/rock riff
+    let idx = 0;
+    const stepMs = 230;
+
+    const triggerStep = () => {
+      if (riffNoteRef.current !== null) {
+        noteOff(riffNoteRef.current);
+      }
+      const nextNote = riffNotes[idx % riffNotes.length]!;
+      idx += 1;
+      riffNoteRef.current = nextNote;
+      void noteOn(nextNote, 106);
+    };
+
+    triggerStep();
+    const timer = window.setInterval(triggerStep, stepMs);
+    return () => {
+      window.clearInterval(timer);
+      if (riffNoteRef.current !== null) {
+        noteOff(riffNoteRef.current);
+        riffNoteRef.current = null;
+      }
+    };
+  }, [testRiffPlaying, noteOn, noteOff]);
 
   const handleZap = () => {
     zapFrankenPatch(chaosPercent);
@@ -234,8 +273,23 @@ export function FrankensoundView() {
           })}
         </div>
 
-        {/* ZAP IT! + Chaos Slider + History + Share */}
+        {/* Test Riff + ZAP IT! + Chaos Slider + History + Share */}
         <div className="flex flex-wrap items-center gap-2">
+          <HelpTooltip text={t('tooltips.testRiff')}>
+            <button
+              type="button"
+              onClick={() => setTestRiffPlaying((p) => !p)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
+                testRiffPlaying
+                  ? 'border-emerald-400 bg-emerald-500 text-zinc-950 shadow-[0_0_14px_rgba(16,185,129,0.5)]'
+                  : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+              }`}
+            >
+              {testRiffPlaying ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+              <span>{testRiffPlaying ? t('franken.stopRiff') : t('franken.testRiff')}</span>
+            </button>
+          </HelpTooltip>
+
           <div className="flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 py-1.5">
             <span className="text-[10px] font-bold uppercase text-zinc-400">
               {t('franken.chaos')}: {chaosPercent}%
@@ -249,15 +303,17 @@ export function FrankensoundView() {
               onChange={(e) => setChaosPercent(Number(e.target.value))}
               className="w-20 accent-amber-400"
             />
-            <button
-              type="button"
-              onClick={handleZap}
-              onMouseEnter={() => setTipKey('franken.tips.zap')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1 text-xs font-black uppercase tracking-wider text-zinc-950 shadow-[0_0_16px_rgba(251,191,36,0.45)] transition hover:bg-amber-300 active:scale-95"
-            >
-              <Zap className="h-3.5 w-3.5" />
-              <span>{t('franken.zapIt')}</span>
-            </button>
+            <HelpTooltip text={t('tooltips.zapIt')}>
+              <button
+                type="button"
+                onClick={handleZap}
+                onMouseEnter={() => setTipKey('franken.tips.zap')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1 text-xs font-black uppercase tracking-wider text-zinc-950 shadow-[0_0_16px_rgba(251,191,36,0.45)] transition hover:bg-amber-300 active:scale-95"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                <span>{t('franken.zapIt')}</span>
+              </button>
+            </HelpTooltip>
           </div>
 
           <div className="flex items-center gap-1">
@@ -281,27 +337,31 @@ export function FrankensoundView() {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => toggleLaunchpadFrankenFaders(!snap.launchpadFadersActive)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
-              snap.launchpadFadersActive
-                ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
-                : 'border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            <Sliders className="h-3.5 w-3.5" />
-            <span>{t('franken.lpFaders')}</span>
-          </button>
+          <HelpTooltip text={t('tooltips.lpFaders')} align="right">
+            <button
+              type="button"
+              onClick={() => toggleLaunchpadFrankenFaders(!snap.launchpadFadersActive)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                snap.launchpadFadersActive
+                  ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
+                  : 'border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-zinc-100'
+              }`}
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              <span>{t('franken.lpFaders')}</span>
+            </button>
+          </HelpTooltip>
 
-          <button
-            type="button"
-            onClick={() => void handleShareCard()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/50 bg-fuchsia-500/15 px-3 py-1.5 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25"
-          >
-            {shareFeedback ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
-            <span>{shareFeedback ? t('franken.sharedCopied') : t('franken.shareCard')}</span>
-          </button>
+          <HelpTooltip text={t('tooltips.sharePatchCard')} align="right">
+            <button
+              type="button"
+              onClick={() => void handleShareCard()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/50 bg-fuchsia-500/15 px-3 py-1.5 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25"
+            >
+              {shareFeedback ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
+              <span>{shareFeedback ? t('franken.sharedCopied') : t('franken.shareCard')}</span>
+            </button>
+          </HelpTooltip>
         </div>
       </div>
 
