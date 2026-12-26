@@ -151,7 +151,7 @@
 - [x] `public/manifest.webmanifest`, `public/sw.js` (pouze produkční web, nikdy Tauri), PWA install prompt v hlavičce, OpenGraph/Twitter metadata v `index.html`
 - [x] `.github/workflows/ci.yml`, `.github/workflows/build-windows.yml` (Tauri `.exe`/`.msi`), `public/_headers` pro Cloudflare Pages
 
-## Milník M14 — Finální Release Audit (`v1.0.0-rc1`), dokumentace & Hardware Checklist
-- [ ] Audit i18n a odstranění debug `console.log`, sjednocení verzí (`1.0.0` v Tauri / `1.0.0-rc1` v `package.json`)
-- [ ] Finální `README.md`, `CHANGELOG.md`, `HARDWARE_TEST_CHECKLIST.md` a `TASKS.md`
-- [ ] Finální ověření `tsc` + `vitest` + `vite build` + release commit
+## Milník M14 — Finální Release Audit (`v1.0.0-rc1`), dokumentace & Hardware Checklist (DOKONČENO)
+- [x] Audit i18n (100 % parita přes `localesParity.test.ts`), audit `console.log` a architektonických hranic, sjednocení verzí (`1.0.0` v Tauri pro bezchybný MSI build / `1.0.0-rc1` v `package.json`)
+- [x] Finální `README.md`, `CHANGELOG.md`, `HARDWARE_TEST_CHECKLIST.md` a `TASKS.md`
+- [x] Finální ověření `tsc` + `vitest` + `vite build` + release commit
