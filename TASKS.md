@@ -64,6 +64,51 @@
 - [x] Volitelný přepínač **„EN studiové pojmy“** v CZ režimu (výchozí vypnuto)
 - [x] Vytvořit přehledné `README.md`
 
-### 4. Další kroky (volitelně před Fází 2)
-- [ ] Dokončit plné přehrávání samplů v `SoundFontLoader` (`.sf2` zóny, keymap, Drag & Drop import)
-- [ ] Přidat `.github/workflows/` pro Cloudflare Pages (webová PWA) a Windows `.exe` / `.msi` build přes Tauri v2
+### 4. Další kroky (Fáze 2–5)
+
+---
+
+## Milník M0 — Audit stavu, záchytný commit a závislosti (DOKONČENO)
+- [x] Audit `src/`, `package.json`, `SPEC.md`, `AGENTS.md` a `TASKS.md`
+- [x] Záchytný commit Fáze 1B (`chore(m0): checkpoint Phase 1B`)
+- [x] Instalace `@tonejs/midi` a `vexflow` + ověření `tsc --noEmit` a `npm run build`
+
+## Milník M1 — Zvuková laboratoř FRANKENSOUND: DSP jádro
+- [ ] `FrankenPatch` datový model + 5 šasi (`MUG-61`, `POLY-84`, `IRON-FX`, `CHIP-8`, `STITCH`) napojených na `AudioEngine` (přes `Tone.Limiter(-1)`)
+- [ ] 15 startovních Frankensound patchů (3 pro každé šasi)
+- [ ] Chytrý mutátor `mutatePatch(patch, chaosPercent)` (`ZAP IT!`) + Undo/Redo historie (15+ kroků)
+- [ ] Persistence vlastních patchů (`My Sounds`) přes `StorageAdapter` a okamžitá dostupnost v `PLAY` i `STUDIO`
+- [ ] MIDI Learn pro hlavní knoby + Launchpad Mini [MK3] RGB fadery přes SysEx `01h`
+
+## Milník M2 — FRANKENSOUND UI, osciloskop a virální Patch Karty
+- [ ] 5 vizuálně odlišených šasi v `src/features/frankensound/`
+- [ ] 60 FPS Canvas Živý Osciloskop + Spektrální analyzér napojený na `AudioEngine`
+- [ ] Ovládací lišta, `ZAP IT!` s bleskovým efektem, Sound Lab Tips a vestavěná mini-klaviatura
+- [ ] Virální Patch Karty (`src/core/viral/patchCard.ts`): Base64 `?patch=...` URL + PNG sběratelská karta
+
+## Milník M3 — Režim LEARN: 60 FPS padání not, VexFlow a 45 skladeb
+- [ ] 45 originálních startovních skladeb v `src/assets/songs/` (5 kolekcí, 5 obtížností, L/R ruce, sekce)
+- [ ] Drag & Drop import vlastních `.mid` souborů přes `@tonejs/midi` + `StorageAdapter`
+- [ ] 60 FPS Falling Notes Canvas Engine (Wait Mode, 40–120 %, A–B Loop, 61/25/88 kalibrace, L/R režimy, detektor akordů)
+- [ ] Volitelná notová osnova přes `vexflow` + hodnocení přesnosti (Perfect/Great/Good/Miss, kombo, rozbor sekcí, rekordy)
+
+## Milník M4 — MIDI & Sound Akademie, gamifikace a profil Borkk
+- [ ] 8 interaktivních misí (5 hardwarových + 3 Frankensound) s živým vyhodnocením
+- [ ] Gamifikační jádro (`src/core/gamification/`): XP, 6 hodností, Daily Spark, Streak, Skill Tree (5 větví), Weekly Boss Challenge
+- [ ] Plnohodnotná obrazovka PROFIL (přepínání/tvorba profilů, CSS proměnné akcentu, statistiky, Skill Tree)
+- [ ] Hardwarové oslavy na Launchpad Mini [MK3] (`03h` RGB vlna + `07h` běžící text)
+
+## Milník M5 — Režim STUDIO: 8stopý Clip Launcher, Mini Piano Roll a Mic Sampler
+- [ ] Mikrofonní Sampler (`src/core/audio/MicSampler.ts`): záznam + import audio souboru, Canvas ořez, Normalizace, Revers, Pitch/FX + 3 akce (chromatický nástroj, Pad, STITCH)
+- [ ] 8stopý Clip Launcher (`src/core/audio/StudioEngine.ts`): 8 stop × 4 scény, Multi-MIDI, 1:1 RGB zrcadlení na Launchpad Mini [MK3], Metronom, Count-in, kvantizace
+- [ ] Mini Piano Roll editor pro MIDI klipy
+- [ ] Ukládání/načítání projektů + 2 demo projekty + export PCM 16-bit `.wav`
+
+## Milník M6 — Virální Banger Reels (9:16), Sound Hub a finální QA audit
+- [ ] Banger Reels (`src/core/viral/bangerReels.ts`): 9:16 vertikální video + živý audio mix přes `MediaRecorder` + `FeatureGate` vodoznak
+- [ ] Sekce KNIHOVNA / SOUND HUB: offline katalog balíčků, Drag & Drop `.sf2`/`.wav`/`.mp3`/`.ogg`, záložka Pluginy (WAM2 + VST3/CLAP PRO info)
+- [ ] Finální QA audit (100 % shoda klíčů `cs.json`/`en.json`, žádné placeholdery, aktualizace `README.md` a `TASKS.md`)
+
+## Fáze 5 (budoucí desktop PRO rozšíření)
+- [ ] Nativní Windows VST3 / CLAP host v `src-tauri/src/vst_bridge/`
+- [ ] GitHub Actions CI/CD pro Cloudflare Pages a Windows `.exe` / `.msi` build
