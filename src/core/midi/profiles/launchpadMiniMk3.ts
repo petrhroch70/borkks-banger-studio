@@ -104,6 +104,62 @@ export function buildLaunchpadStopTextSysEx(): number[] {
   return buildLaunchpadSysEx([0x07]);
 }
 
+export interface LaunchpadFaderSpec {
+  index: number; // 0..7
+  bipolar?: boolean;
+  ccNumber: number; // 0..127 (default 21..28)
+  colorIndex: number; // Novation palette index 0..127
+}
+
+/**
+ * Configure vertical RGB DAW faders on Launchpad Mini [MK3] via SysEx 0x01.
+ * Format: [HEADER, 0x01, bank(0), orientation(0=vertical), ...(index, type, cc, color), 0xF7]
+ */
+export function buildLaunchpadFaderSetupSysEx(
+  faders: readonly LaunchpadFaderSpec[],
+  orientation: 'vertical' | 'horizontal' = 'vertical'
+): number[] {
+  const payload: number[] = [0x01, 0x00, orientation === 'vertical' ? 0x00 : 0x01];
+  for (const fader of faders.slice(0, 8)) {
+    payload.push(
+      Math.max(0, Math.min(7, Math.round(fader.index))),
+      fader.bipolar ? 0x01 : 0x00,
+      fader.ccNumber & 0x7f,
+      fader.colorIndex & 0x7f
+    );
+  }
+  return buildLaunchpadSysEx(payload);
+}
+
+/** Switch Launchpad layout via SysEx 0x00 (0x0D = DAW Faders, 0x7F = Programmer Mode). */
+export function buildLaunchpadLayoutSysEx(layout: 'programmer' | 'faders' | 'session'): number[] {
+  const code = layout === 'faders' ? 0x0d : layout === 'session' ? 0x00 : 0x7f;
+  return buildLaunchpadSysEx([0x00, code]);
+}
+
+/** Build an 8x8 celebration RGB wave frame for SysEx 0x03. */
+export function buildLaunchpadCelebrationFrameSysEx(
+  step: number,
+  color: LaunchpadRgbColor
+): number[] {
+  const entries: Array<{ note: number; color: LaunchpadRgbColor }> = [];
+  for (let row = 0; row < 8; row += 1) {
+    for (let col = 0; col < 8; col += 1) {
+      const dist = Math.abs(row + col - step);
+      const intensity = dist === 0 ? 1 : dist === 1 ? 0.5 : 0;
+      entries.push({
+        note: padGridToLaunchpadNote(row, col),
+        color: {
+          r: Math.round(color.r * intensity),
+          g: Math.round(color.g * intensity),
+          b: Math.round(color.b * intensity),
+        },
+      });
+    }
+  }
+  return buildLaunchpadRgbSysEx(entries);
+}
+
 /** Convert 0-based (row 0..7 bottom-to-top, col 0..7 left-to-right) to Programmer Mode note 11..88. */
 export function padGridToLaunchpadNote(row: number, col: number): number {
   return (row + 1) * 10 + (col + 1);

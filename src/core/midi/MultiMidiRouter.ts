@@ -1,9 +1,13 @@
 import {
+  buildLaunchpadCelebrationFrameSysEx,
+  buildLaunchpadFaderSetupSysEx,
+  buildLaunchpadLayoutSysEx,
   buildLaunchpadNoteOnLed,
   buildLaunchpadRgbSysEx,
   buildLaunchpadTextScrollSysEx,
   getMidiProfileById,
   resolveMidiProfile,
+  type LaunchpadFaderSpec,
   type LaunchpadLedBehavior,
   type LaunchpadRgbColor,
 } from './profiles';
@@ -199,6 +203,53 @@ export class MultiMidiRouter {
     if (outputs.length === 0) return false;
     const payload = buildLaunchpadTextScrollSysEx(text, { loop: false, speed: 12, color });
     return outputs.every((out) => this.send(out.id, payload));
+  }
+
+  /** Configure vertical RGB faders via SysEx 0x01 for Frankensound hardware control. */
+  enableLaunchpadFrankenFaders(faders: readonly LaunchpadFaderSpec[]): boolean {
+    const outputs = this.getOutputs().filter(
+      (o) => o.profileId === 'launchpad-mini-mk3' && !o.isVirtual
+    );
+    if (outputs.length === 0) return false;
+    const setupMsg = buildLaunchpadFaderSetupSysEx(faders, 'vertical');
+    const layoutMsg = buildLaunchpadLayoutSysEx('faders');
+    return outputs.every((out) => this.send(out.id, setupMsg) && this.send(out.id, layoutMsg));
+  }
+
+  /** Restore Programmer Mode layout on connected Launchpad Mini [MK3]. */
+  restoreLaunchpadProgrammerLayout(): boolean {
+    const outputs = this.getOutputs().filter(
+      (o) => o.profileId === 'launchpad-mini-mk3' && !o.isVirtual
+    );
+    if (outputs.length === 0) return false;
+    const layoutMsg = buildLaunchpadLayoutSysEx('programmer');
+    return outputs.every((out) => this.send(out.id, layoutMsg));
+  }
+
+  /** Play an RGB celebration wave (0x03) + scrolling banner text (0x07) on Launchpad Mini [MK3]. */
+  triggerLaunchpadCelebration(
+    bannerText: string,
+    color: LaunchpadRgbColor = { r: 0, g: 120, b: 127 }
+  ): boolean {
+    const outputs = this.getOutputs().filter(
+      (o) => o.profileId === 'launchpad-mini-mk3' && !o.isVirtual
+    );
+    if (outputs.length === 0) return false;
+
+    for (let step = 0; step < 15; step += 1) {
+      setTimeout(() => {
+        const frame = buildLaunchpadCelebrationFrameSysEx(step, color);
+        for (const out of outputs) {
+          this.send(out.id, frame);
+        }
+      }, step * 45);
+    }
+
+    setTimeout(() => {
+      this.scrollLaunchpadText(bannerText, color);
+    }, 15 * 45 + 60);
+
+    return true;
   }
 
   // --- MIDI Learn API ---

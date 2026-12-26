@@ -6,6 +6,18 @@ import type {
   JamLoopDefinition,
   SoundFontMetadata,
 } from '../audio/types';
+import {
+  CHASSIS_FADER_TARGETS,
+  FACTORY_FRANKEN_PATCHES,
+  getDefaultPatchForChassis,
+  getFrankenKnobValue,
+  mutatePatch,
+  PatchHistory,
+  setFrankenKnobValue,
+  type FrankenChassisId,
+  type FrankenKnobPath,
+  type FrankenPatch,
+} from '../frankensound';
 import { FeatureGate } from '../licensing/FeatureGate';
 import { MultiMidiRouter } from '../midi/MultiMidiRouter';
 import { VirtualMidiAdapter } from '../midi/VirtualMidiAdapter';
@@ -41,6 +53,12 @@ export interface StudioRuntimeSnapshot {
   jamPlaying: boolean;
   jamStep: number;
   loadedSoundFonts: SoundFontMetadata[];
+  playVoiceMode: 'preset' | 'franken';
+  activeFrankenPatch: FrankenPatch;
+  userFrankenPatches: FrankenPatch[];
+  canUndoFranken: boolean;
+  canRedoFranken: boolean;
+  launchpadFadersActive: boolean;
 }
 
 /**
@@ -66,6 +84,10 @@ export class StudioRuntime {
   private modWheel = 0;
   private sustainDown = false;
   private jamStep = 0;
+  private activeFrankenPatch: FrankenPatch = getDefaultPatchForChassis('mug-61');
+  private userFrankenPatches: FrankenPatch[] = [];
+  private frankenHistory = new PatchHistory(25);
+  private launchpadFadersActive = false;
   private listeners = new Set<(snapshot: StudioRuntimeSnapshot) => void>();
   private cleanupFns: Array<() => void> = [];
 
@@ -102,9 +124,17 @@ export class StudioRuntime {
             this.audio.setFxAmount(moduleId, value);
           }
           this.emitSnapshot();
+        } else if (mapping.targetId.startsWith('franken.')) {
+          const path = mapping.targetId.slice(8) as FrankenKnobPath;
+          const current = getFrankenKnobValue(this.activeFrankenPatch, path);
+          const nextVal = delta !== undefined ? current + delta * 0.03 : value;
+          this.setFrankenKnob(path, nextVal, false);
         }
       })
     );
+
+    await this.loadUserFrankenPatches();
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
 
     await this.midiRouter.registerAdapter(this.webMidi);
     await this.midiRouter.registerAdapter(this.virtualMidi);
@@ -166,6 +196,12 @@ export class StudioRuntime {
       jamPlaying: this.audio.isJamPlaying(),
       jamStep: this.jamStep,
       loadedSoundFonts: this.audio.soundFonts.getLoadedSoundFonts(),
+      playVoiceMode: this.audio.getPlayVoiceMode(),
+      activeFrankenPatch: structuredClone(this.activeFrankenPatch),
+      userFrankenPatches: structuredClone(this.userFrankenPatches),
+      canUndoFranken: this.frankenHistory.canUndo(),
+      canRedoFranken: this.frankenHistory.canRedo(),
+      launchpadFadersActive: this.launchpadFadersActive,
     };
   }
 
@@ -200,6 +236,139 @@ export class StudioRuntime {
 
   getSpectrumLevels(barCount = 16): number[] {
     return this.audio.getSpectrumLevels(barCount);
+  }
+
+  getWaveformSamples(): number[] {
+    return this.audio.getWaveformSamples();
+  }
+
+  getFactoryFrankenPatches(): readonly FrankenPatch[] {
+    return FACTORY_FRANKEN_PATCHES;
+  }
+
+  setPlayVoiceMode(mode: 'preset' | 'franken'): void {
+    this.audio.setPlayVoiceMode(mode);
+    if (mode === 'franken') {
+      this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    }
+    this.emitSnapshot();
+  }
+
+  selectFrankenChassis(chassis: FrankenChassisId): void {
+    if (this.activeFrankenPatch.chassis === chassis) return;
+    this.frankenHistory.push(this.activeFrankenPatch);
+    this.activeFrankenPatch = {
+      ...this.activeFrankenPatch,
+      chassis,
+    };
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    this.audio.setPlayVoiceMode('franken');
+    if (this.launchpadFadersActive) {
+      this.syncLaunchpadFrankenFaders();
+    }
+    this.emitSnapshot();
+  }
+
+  loadFrankenPatch(patch: FrankenPatch, switchToFrankenVoice = true): void {
+    this.frankenHistory.push(this.activeFrankenPatch);
+    this.activeFrankenPatch = structuredClone(patch);
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    if (switchToFrankenVoice) {
+      this.audio.setPlayVoiceMode('franken');
+    }
+    this.emitSnapshot();
+  }
+
+  updateFrankenPatch(updater: (current: FrankenPatch) => FrankenPatch, recordHistory = true): void {
+    if (recordHistory) {
+      this.frankenHistory.push(this.activeFrankenPatch);
+    }
+    this.activeFrankenPatch = updater(structuredClone(this.activeFrankenPatch));
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    this.emitSnapshot();
+  }
+
+  setFrankenKnob(path: FrankenKnobPath, value01: number, recordHistory = false): void {
+    if (recordHistory) {
+      this.frankenHistory.push(this.activeFrankenPatch);
+    }
+    this.activeFrankenPatch = setFrankenKnobValue(this.activeFrankenPatch, path, value01);
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    this.emitSnapshot();
+  }
+
+  zapFrankenPatch(chaosPercent: number): void {
+    this.frankenHistory.push(this.activeFrankenPatch);
+    this.activeFrankenPatch = mutatePatch(this.activeFrankenPatch, chaosPercent);
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    this.audio.setPlayVoiceMode('franken');
+    this.emitSnapshot();
+  }
+
+  undoFrankenPatch(): void {
+    const prev = this.frankenHistory.undo(this.activeFrankenPatch);
+    if (!prev) return;
+    this.activeFrankenPatch = prev;
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    this.emitSnapshot();
+  }
+
+  redoFrankenPatch(): void {
+    const next = this.frankenHistory.redo(this.activeFrankenPatch);
+    if (!next) return;
+    this.activeFrankenPatch = next;
+    this.audio.applyFrankenPatch(this.activeFrankenPatch);
+    this.emitSnapshot();
+  }
+
+  async saveCurrentFrankenPatch(name: string, author: string): Promise<FrankenPatch> {
+    const cleanName = name.trim() || this.activeFrankenPatch.name || 'Custom Banger';
+    const saved: FrankenPatch = {
+      ...structuredClone(this.activeFrankenPatch),
+      id: `user-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName,
+      author: author || 'Borkk',
+      isFactory: false,
+      createdAt: Date.now(),
+    };
+    this.userFrankenPatches = [saved, ...this.userFrankenPatches];
+    this.activeFrankenPatch = structuredClone(saved);
+    await this.storage.set('franken-patches', 'my-sounds-v1', this.userFrankenPatches);
+    this.emitSnapshot();
+    return saved;
+  }
+
+  async deleteUserFrankenPatch(id: string): Promise<void> {
+    this.userFrankenPatches = this.userFrankenPatches.filter((p) => p.id !== id);
+    await this.storage.set('franken-patches', 'my-sounds-v1', this.userFrankenPatches);
+    this.emitSnapshot();
+  }
+
+  toggleLaunchpadFrankenFaders(enabled: boolean): void {
+    this.launchpadFadersActive = enabled;
+    if (enabled) {
+      this.syncLaunchpadFrankenFaders();
+    } else {
+      this.midiRouter.restoreLaunchpadProgrammerLayout();
+    }
+    this.emitSnapshot();
+  }
+
+  private syncLaunchpadFrankenFaders(): void {
+    const palette = [37, 45, 53, 5, 9, 13, 21, 79];
+    const faders = Array.from({ length: 8 }, (_, idx) => ({
+      index: idx,
+      ccNumber: 21 + idx,
+      colorIndex: palette[idx] ?? 37,
+    }));
+    this.midiRouter.enableLaunchpadFrankenFaders(faders);
+  }
+
+  private async loadUserFrankenPatches(): Promise<void> {
+    const stored = await this.storage.get<FrankenPatch[]>('franken-patches', 'my-sounds-v1');
+    if (Array.isArray(stored)) {
+      this.userFrankenPatches = stored;
+    }
   }
 
   selectPreset(presetId: string): void {
@@ -386,13 +555,30 @@ export class StudioRuntime {
           this.audio.setSustain(this.sustainDown);
           this.emitSnapshot();
         } else if (event.semantic === 'encoder' && !this.midiRouter.getLearningTargetId()) {
-          // Default unmapped SMK-25 MINI 360° encoder smoothly sweeps the Filter cutoff
-          if (event.delta !== undefined) {
-            this.audio.nudgeFxAmount('filter', event.delta);
+          if (this.audio.getPlayVoiceMode() === 'franken') {
+            const cur = this.activeFrankenPatch.params.common.filterCutoff;
+            const nextVal = event.delta !== undefined ? cur + event.delta * 0.03 : event.value;
+            this.setFrankenKnob('common.filterCutoff', nextVal, false);
           } else {
-            this.audio.setFxAmount('filter', event.value);
+            // Default unmapped SMK-25 MINI 360° encoder smoothly sweeps the Filter cutoff
+            if (event.delta !== undefined) {
+              this.audio.nudgeFxAmount('filter', event.delta);
+            } else {
+              this.audio.setFxAmount('filter', event.value);
+            }
+            this.emitSnapshot();
           }
-          this.emitSnapshot();
+        } else if (
+          this.launchpadFadersActive &&
+          event.controller >= 21 &&
+          event.controller <= 28 &&
+          !this.midiRouter.getLearningTargetId()
+        ) {
+          const targets = CHASSIS_FADER_TARGETS[this.activeFrankenPatch.chassis];
+          const path = targets[event.controller - 21];
+          if (path) {
+            this.setFrankenKnob(path, event.value, false);
+          }
         }
         break;
       }

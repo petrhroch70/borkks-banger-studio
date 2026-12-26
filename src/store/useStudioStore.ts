@@ -5,6 +5,7 @@ import type {
   JamLoopDefinition,
 } from '../core/audio/types';
 import type { ScaleId } from '../core/audio/musicTheory';
+import type { FrankenChassisId, FrankenKnobPath, FrankenPatch } from '../core/frankensound/types';
 import { getStudioRuntime, type StudioRuntimeSnapshot } from '../core/runtime/StudioRuntime';
 import { useProfileStore } from './useProfileStore';
 
@@ -22,6 +23,7 @@ interface StudioStoreState {
   activeSection: AppSectionId;
   initialized: boolean;
   presets: AudioPresetDefinition[];
+  factoryFrankenPatches: readonly FrankenPatch[];
   jamLoops: readonly JamLoopDefinition[];
   storageBackend: string;
   licenseTier: string;
@@ -41,6 +43,18 @@ interface StudioStoreState {
   setMidiMonitorOpen: (open: boolean) => void;
   dismissBluetoothNotice: () => void;
   getSpectrumLevels: (barCount?: number) => number[];
+  getWaveformSamples: () => number[];
+  setPlayVoiceMode: (mode: 'preset' | 'franken') => void;
+  selectFrankenChassis: (chassis: FrankenChassisId) => void;
+  loadFrankenPatch: (patch: FrankenPatch, switchToFrankenVoice?: boolean) => void;
+  updateFrankenPatch: (updater: (current: FrankenPatch) => FrankenPatch, recordHistory?: boolean) => void;
+  setFrankenKnob: (path: FrankenKnobPath, value01: number, recordHistory?: boolean) => void;
+  zapFrankenPatch: (chaosPercent: number) => void;
+  undoFrankenPatch: () => void;
+  redoFrankenPatch: () => void;
+  saveCurrentFrankenPatch: (name: string) => Promise<FrankenPatch>;
+  deleteUserFrankenPatch: (id: string) => Promise<void>;
+  toggleLaunchpadFrankenFaders: (enabled: boolean) => void;
   unlockAudio: () => Promise<void>;
   setVirtualMidiEnabled: (enabled: boolean) => void;
   setVirtualOctave: (octave: number) => void;
@@ -80,6 +94,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   activeSection: 'play',
   initialized: false,
   presets: initialRuntime.getPresets(),
+  factoryFrankenPatches: initialRuntime.getFactoryFrankenPatches(),
   jamLoops: initialRuntime.getJamLoops(),
   storageBackend: initialRuntime.storage.backend,
   licenseTier: initialRuntime.featureGate.getSnapshot().tier,
@@ -110,7 +125,14 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     });
   },
 
-  setActiveSection: (section) => set({ activeSection: section }),
+  setActiveSection: (section) => {
+    if (section === 'frankensound') {
+      getStudioRuntime().setPlayVoiceMode('franken');
+    } else if (section === 'play' && get().snapshot.playVoiceMode === 'franken') {
+      // Keep custom franken sound playable if user came from PLAY, otherwise stay synced
+    }
+    set({ activeSection: section });
+  },
 
   setShowEnStudioTerms: (enabled) => set({ showEnStudioTerms: enabled }),
 
@@ -130,6 +152,39 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   },
 
   getSpectrumLevels: (barCount = 16) => getStudioRuntime().getSpectrumLevels(barCount),
+
+  getWaveformSamples: () => getStudioRuntime().getWaveformSamples(),
+
+  setPlayVoiceMode: (mode) => getStudioRuntime().setPlayVoiceMode(mode),
+
+  selectFrankenChassis: (chassis) => getStudioRuntime().selectFrankenChassis(chassis),
+
+  loadFrankenPatch: (patch, switchToFrankenVoice = true) =>
+    getStudioRuntime().loadFrankenPatch(patch, switchToFrankenVoice),
+
+  updateFrankenPatch: (updater, recordHistory = true) =>
+    getStudioRuntime().updateFrankenPatch(updater, recordHistory),
+
+  setFrankenKnob: (path, value01, recordHistory = false) =>
+    getStudioRuntime().setFrankenKnob(path, value01, recordHistory),
+
+  zapFrankenPatch: (chaosPercent) => getStudioRuntime().zapFrankenPatch(chaosPercent),
+
+  undoFrankenPatch: () => getStudioRuntime().undoFrankenPatch(),
+
+  redoFrankenPatch: () => getStudioRuntime().redoFrankenPatch(),
+
+  saveCurrentFrankenPatch: async (name) => {
+    const author = useProfileStore.getState().getActiveProfile().name;
+    return getStudioRuntime().saveCurrentFrankenPatch(name, author);
+  },
+
+  deleteUserFrankenPatch: async (id) => {
+    await getStudioRuntime().deleteUserFrankenPatch(id);
+  },
+
+  toggleLaunchpadFrankenFaders: (enabled) =>
+    getStudioRuntime().toggleLaunchpadFrankenFaders(enabled),
 
   unlockAudio: async () => {
     await getStudioRuntime().unlockAudio();

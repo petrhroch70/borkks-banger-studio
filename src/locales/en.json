@@ -42,6 +42,7 @@
   "play": {
     "presetsTitle": "Sound Bank",
     "presetsCount": "{{count}} sounds",
+    "mySoundsBadge": "My Sounds",
     "searchPlaceholder": "Search sound...",
     "noResults": "No sounds match your filter.",
     "fxTitle": "Live FX Rack",

@@ -42,6 +42,7 @@
   "play": {
     "presetsTitle": "Zvuková banka",
     "presetsCount": "{{count}} zvuků",
+    "mySoundsBadge": "Moje zvuky",
     "searchPlaceholder": "Hledat zvuk...",
     "noResults": "Žádný zvuk neodpovídá filtru.",
     "fxTitle": "Živý efektový rack",

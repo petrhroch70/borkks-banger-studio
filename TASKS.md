@@ -73,12 +73,12 @@
 - [x] Záchytný commit Fáze 1B (`chore(m0): checkpoint Phase 1B`)
 - [x] Instalace `@tonejs/midi` a `vexflow` + ověření `tsc --noEmit` a `npm run build`
 
-## Milník M1 — Zvuková laboratoř FRANKENSOUND: DSP jádro
-- [ ] `FrankenPatch` datový model + 5 šasi (`MUG-61`, `POLY-84`, `IRON-FX`, `CHIP-8`, `STITCH`) napojených na `AudioEngine` (přes `Tone.Limiter(-1)`)
-- [ ] 15 startovních Frankensound patchů (3 pro každé šasi)
-- [ ] Chytrý mutátor `mutatePatch(patch, chaosPercent)` (`ZAP IT!`) + Undo/Redo historie (15+ kroků)
-- [ ] Persistence vlastních patchů (`My Sounds`) přes `StorageAdapter` a okamžitá dostupnost v `PLAY` i `STUDIO`
-- [ ] MIDI Learn pro hlavní knoby + Launchpad Mini [MK3] RGB fadery přes SysEx `01h`
+## Milník M1 — Zvuková laboratoř FRANKENSOUND: DSP jádro (DOKONČENO)
+- [x] `FrankenPatch` datový model + 5 šasi (`MUG-61`, `POLY-84`, `IRON-FX`, `CHIP-8`, `STITCH`) napojených na `AudioEngine` (přes `Tone.Limiter(-1)`)
+- [x] 15 startovních Frankensound patchů (3 pro každé šasi)
+- [x] Chytrý mutátor `mutatePatch(patch, chaosPercent)` (`ZAP IT!`) + Undo/Redo historie (25 kroků)
+- [x] Persistence vlastních patchů (`My Sounds`) přes `StorageAdapter` a okamžitá dostupnost v `PLAY` i `STUDIO`
+- [x] MIDI Learn pro hlavní knoby + Launchpad Mini [MK3] RGB fadery přes SysEx `01h`
 
 ## Milník M2 — FRANKENSOUND UI, osciloskop a virální Patch Karty
 - [ ] 5 vizuálně odlišených šasi v `src/features/frankensound/`

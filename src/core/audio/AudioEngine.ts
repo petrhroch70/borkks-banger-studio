@@ -1,4 +1,6 @@
 import * as Tone from 'tone';
+import { FrankenSynthEngine } from '../frankensound/FrankenSynthEngine';
+import type { FrankenPatch } from '../frankensound/types';
 import { FxRack } from './FxRack';
 import { JamCompanion, STARTER_JAM_LOOPS } from './JamCompanion';
 import { PresetRegistry } from './PresetRegistry';
@@ -133,15 +135,22 @@ export class AudioEngine {
   private masterGain: Tone.Gain | null = null;
   private masterLimiter: Tone.Limiter | null = null;
   private spectrumAnalyser: Tone.Analyser | null = null;
+  private waveformAnalyser: Tone.Analyser | null = null;
+  private mediaStreamDest: MediaStreamAudioDestinationNode | null = null;
   private fxRack: FxRack | null = null;
   private jamCompanion: JamCompanion | null = null;
+  private frankenSynth: FrankenSynthEngine | null = null;
+  private auxSynth: Tone.PolySynth<Tone.Synth> | null = null;
   private presetFilter: Tone.Filter | null = null;
   private standardSynth: Tone.PolySynth<Tone.Synth> | null = null;
   private fmSynth: Tone.PolySynth<Tone.FMSynth> | null = null;
   private drumBank: DrumVoiceBank | null = null;
 
   private unlocked = false;
+  private playVoiceMode: 'preset' | 'franken' = 'preset';
   private activePreset: AudioPresetDefinition;
+  private pendingFrankenPatch: FrankenPatch | null = null;
+  private pendingCustomSample: AudioBuffer | null = null;
   private masterVolume = 0.82;
   private pitchBend = 0; // -1..+1 (±2 semitones)
   private modWheel = 0; // 0..1
@@ -179,11 +188,62 @@ export class AudioEngine {
     return this.activePreset;
   }
 
+  getPlayVoiceMode(): 'preset' | 'franken' {
+    return this.playVoiceMode;
+  }
+
+  setPlayVoiceMode(mode: 'preset' | 'franken'): void {
+    if (this.playVoiceMode === mode) return;
+    this.releaseAllNotes();
+    this.playVoiceMode = mode;
+  }
+
+  applyFrankenPatch(patch: FrankenPatch): void {
+    this.pendingFrankenPatch = structuredClone(patch);
+    this.frankenSynth?.applyPatch(patch);
+  }
+
+  setFrankenCustomSample(buffer: AudioBuffer | null): void {
+    this.pendingCustomSample = buffer;
+    this.frankenSynth?.setCustomSampleBuffer(buffer);
+  }
+
+  /** Connect an external core audio node (e.g. StudioEngine / MicSampler) before Tone.Limiter(-1). */
+  getMasterInputNode(): Tone.Gain {
+    this.ensureGraph();
+    return this.masterGain!;
+  }
+
+  /** Play a short auxiliary accompaniment note (used by Learn mode auto-hand / preview) safely through master limiter. */
+  playAuxNote(midiNote: number, durationSec: number, velocity = 0.65): void {
+    if (!this.unlocked) return;
+    this.ensureGraph();
+    const freq = midiToFrequency(midiNote);
+    this.auxSynth?.triggerAttackRelease(freq, Math.max(0.05, durationSec), Tone.now(), velocity);
+  }
+
+  /** Expose master audio stream (post-limiter) for Banger Reels video capture and WAV recording. */
+  getMasterAudioStream(): MediaStream | null {
+    this.ensureGraph();
+    return this.mediaStreamDest?.stream ?? null;
+  }
+
+  /** Returns normalized time-domain waveform samples (-1..+1) for the 60 FPS oscilloscope. */
+  getWaveformSamples(): number[] {
+    if (!this.waveformAnalyser || !this.unlocked) {
+      return [];
+    }
+    const raw = this.waveformAnalyser.getValue();
+    if (!(raw instanceof Float32Array)) return [];
+    return Array.from(raw);
+  }
+
   selectPreset(presetId: string): AudioPresetDefinition {
     const next = this.presets.getById(presetId);
     if (!next) return this.activePreset;
 
     this.releaseAllNotes();
+    this.playVoiceMode = 'preset';
     this.activePreset = next;
 
     if (this.unlocked) {
@@ -199,6 +259,11 @@ export class AudioEngine {
     const safeVel = Math.max(0.05, Math.min(1, velocity));
     this.heldNotes.add(midiNote);
     this.sustainedNotes.delete(midiNote);
+
+    if (this.playVoiceMode === 'franken') {
+      this.frankenSynth?.noteOn(midiNote, safeVel);
+      return;
+    }
 
     if (this.activePreset.engine === 'drums') {
       this.triggerDrumNote(midiNote, safeVel);
@@ -216,6 +281,12 @@ export class AudioEngine {
   noteOff(midiNote: number): void {
     this.heldNotes.delete(midiNote);
     if (!this.unlocked) return;
+
+    if (this.playVoiceMode === 'franken') {
+      this.frankenSynth?.noteOff(midiNote);
+      return;
+    }
+
     if (this.activePreset.engine === 'drums') return;
 
     if (this.sustainDown) {
@@ -236,11 +307,13 @@ export class AudioEngine {
     this.sustainedNotes.clear();
     this.standardSynth?.releaseAll(Tone.now());
     this.fmSynth?.releaseAll(Tone.now());
+    this.frankenSynth?.releaseAll();
   }
 
   setSustain(down: boolean): void {
     if (this.sustainDown === down) return;
     this.sustainDown = down;
+    this.frankenSynth?.setSustain(down);
     if (!down && this.unlocked) {
       for (const note of this.sustainedNotes) {
         if (!this.heldNotes.has(note)) {
@@ -259,6 +332,7 @@ export class AudioEngine {
     const detuneCents = this.pitchBend * 200;
     this.standardSynth?.set({ detune: detuneCents });
     this.fmSynth?.set({ detune: detuneCents });
+    this.frankenSynth?.setPitchBend(this.pitchBend);
   }
 
   /** Mod Wheel normalized 0..1 — dynamically opens/modulates preset brightness or FM index. */
@@ -400,6 +474,8 @@ export class AudioEngine {
   dispose(): void {
     this.releaseAllNotes();
     this.jamCompanion?.dispose();
+    this.frankenSynth?.dispose();
+    this.auxSynth?.dispose();
     this.standardSynth?.dispose();
     this.fmSynth?.dispose();
     this.drumBank?.dispose();
@@ -407,9 +483,12 @@ export class AudioEngine {
     this.fxRack?.dispose();
     this.masterGain?.dispose();
     this.spectrumAnalyser?.dispose();
+    this.waveformAnalyser?.dispose();
     this.masterLimiter?.dispose();
 
     this.jamCompanion = null;
+    this.frankenSynth = null;
+    this.auxSynth = null;
     this.standardSynth = null;
     this.fmSynth = null;
     this.drumBank = null;
@@ -417,6 +496,8 @@ export class AudioEngine {
     this.fxRack = null;
     this.masterGain = null;
     this.spectrumAnalyser = null;
+    this.waveformAnalyser = null;
+    this.mediaStreamDest = null;
     this.masterLimiter = null;
     this.unlocked = false;
   }
@@ -427,10 +508,32 @@ export class AudioEngine {
     // Mandatory hearing protection: hard limiter at -1 dBFS right before Tone destination
     this.masterLimiter = new Tone.Limiter(-1).toDestination();
     this.spectrumAnalyser = new Tone.Analyser('fft', 32);
+    this.waveformAnalyser = new Tone.Analyser('waveform', 256);
     this.masterLimiter.connect(this.spectrumAnalyser);
+    this.masterLimiter.connect(this.waveformAnalyser);
+
+    const rawCtx = Tone.getContext().rawContext;
+    if ('createMediaStreamDestination' in rawCtx) {
+      this.mediaStreamDest = (rawCtx as AudioContext).createMediaStreamDestination();
+      this.masterLimiter.connect(this.mediaStreamDest);
+    }
+
     this.masterGain = new Tone.Gain(this.masterVolume).connect(this.masterLimiter);
     this.fxRack = new FxRack();
     this.fxRack.output.connect(this.masterGain);
+
+    this.frankenSynth = new FrankenSynthEngine(this.pendingFrankenPatch ?? undefined);
+    this.frankenSynth.output.connect(this.masterGain);
+    if (this.pendingCustomSample) {
+      this.frankenSynth.setCustomSampleBuffer(this.pendingCustomSample);
+    }
+
+    this.auxSynth = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.008, decay: 0.35, sustain: 0.35, release: 0.4 },
+      volume: -9,
+    }).connect(this.masterGain);
+    this.auxSynth.maxPolyphony = 12;
 
     this.presetFilter = new Tone.Filter({
       type: 'lowpass',

@@ -67,6 +67,7 @@ export function PlayView() {
   const midiMonitorOpen = useStudioStore((s) => s.midiMonitorOpen);
 
   const selectPreset = useStudioStore((s) => s.selectPreset);
+  const loadFrankenPatch = useStudioStore((s) => s.loadFrankenPatch);
   const setMasterVolume = useStudioStore((s) => s.setMasterVolume);
   const noteOn = useStudioStore((s) => s.noteOn);
   const noteOff = useStudioStore((s) => s.noteOff);
@@ -198,8 +199,37 @@ export function PlayView() {
               <div className="py-8 text-center text-xs text-zinc-500">{t('play.noResults')}</div>
             ) : (
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+                {snap.userFrankenPatches.map((patch) => {
+                  const selected =
+                    snap.playVoiceMode === 'franken' && snap.activeFrankenPatch.id === patch.id;
+                  return (
+                    <button
+                      key={patch.id}
+                      type="button"
+                      onClick={() => loadFrankenPatch(patch, true)}
+                      className={`flex flex-col justify-between rounded-lg border px-2.5 py-1.5 text-left transition ${
+                        selected
+                          ? 'border-fuchsia-400 bg-zinc-800/95 shadow-md'
+                          : 'border-fuchsia-500/30 bg-zinc-950/80 hover:border-fuchsia-400/60 hover:bg-zinc-900'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-[11px] font-bold text-fuchsia-200">
+                          {patch.name}
+                        </span>
+                        <span className="shrink-0 rounded bg-fuchsia-500/20 px-1 text-[8px] font-black uppercase text-fuchsia-300">
+                          {patch.chassis}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-1 text-[10px] text-zinc-400">
+                        {t('play.mySoundsBadge')} • {t(`genres.${patch.genre}`)}
+                      </p>
+                    </button>
+                  );
+                })}
                 {filteredPresets.map((preset) => {
-                  const selected = preset.id === activePreset.id;
+                  const selected =
+                    snap.playVoiceMode === 'preset' && preset.id === activePreset.id;
                   return (
                     <button
                       key={preset.id}
