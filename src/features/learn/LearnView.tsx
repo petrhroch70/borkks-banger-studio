@@ -28,6 +28,7 @@ import {
   type KeyboardCalibSize,
   type LearnHandMode,
 } from './FallingNotesCanvas';
+import { MidiAcademyPanel } from './MidiAcademyPanel';
 import { VexFlowStaff } from './VexFlowStaff';
 
 const COLLECTIONS: ReadonlyArray<'all' | SongCollectionId> = [
@@ -41,6 +42,7 @@ const COLLECTIONS: ReadonlyArray<'all' | SongCollectionId> = [
 
 export function LearnView() {
   const { t } = useTranslation();
+  const [subTab, setSubTab] = useState<'songs' | 'academy'>('songs');
   const [collection, setCollection] = useState<'all' | SongCollectionId>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<number>(0);
   const [selectedSongId, setSelectedSongId] = useState<string>(STARTER_LEARN_SONGS[0]!.id);
@@ -154,7 +156,37 @@ export function LearnView() {
   };
 
   return (
-    <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 p-3 xl:grid-cols-12">
+    <div className="mx-auto max-w-[1920px] space-y-3 p-3">
+      {/* Sub-navigation: Songs Library vs MIDI & Sound Academy */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSubTab('songs')}
+          className={`rounded-xl border px-4 py-1.5 text-xs font-black uppercase tracking-wider transition ${
+            subTab === 'songs'
+              ? `${theme.buttonClass} border-transparent`
+              : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white'
+          }`}
+        >
+          {t('learn.songLibrary')} (45+)
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('academy')}
+          className={`rounded-xl border px-4 py-1.5 text-xs font-black uppercase tracking-wider transition ${
+            subTab === 'academy'
+              ? `${theme.buttonClass} border-transparent`
+              : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white'
+          }`}
+        >
+          {t('academy.tabTitle')} ({snap.gamification.completedMissionIds.length}/8)
+        </button>
+      </div>
+
+      {subTab === 'academy' ? (
+        <MidiAcademyPanel />
+      ) : (
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
       {/* LEFT SIDEBAR: 45 Songs Library + Drag & Drop .mid Import */}
       <aside className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 xl:col-span-4">
         <div className="flex items-center justify-between">
@@ -553,6 +585,8 @@ export function LearnView() {
           </div>
         )}
       </section>
+        </div>
+      )}
     </div>
   );
 }

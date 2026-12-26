@@ -365,6 +365,96 @@
       "solo": "Sólo"
     }
   },
+  "academy": {
+    "tabTitle": "MIDI & Sound Akademie",
+    "completed": "SPLNĚNO",
+    "progress": "Postup mise",
+    "practicePad": "Tréninkový panel (funguje s fyzickým i virtuálním MIDI)",
+    "openFrankensound": "Otevřít laboratoř FRANKENSOUND",
+    "softHit": "Tichý úhoz",
+    "loudHit": "Silný úhoz",
+    "kinds": {
+      "hardware": "Hardwarová mise",
+      "frankensound": "Frankensound mise"
+    },
+    "missions": {
+      "hw-grunge-dynamics": {
+        "title": "Dynamika Grunge (ticho → exploze)",
+        "desc": "Zahraj 3 tiché tóny (nízká dynamika) a poté 3 silné tóny jako v grunge refrénu."
+      },
+      "hw-pitch-bend": {
+        "title": "Rockový Pitch Bend",
+        "desc": "Ohni tón plynule kolečkem Pitch Bend nahoru i dolů přes ±65 %."
+      },
+      "hw-mod-filter": {
+        "title": "Otevírání metalového filtru",
+        "desc": "Pohni kolečkem Mod Wheel (nebo libovolným CC) ze spodní polohy (<20 %) až nad 80 %."
+      },
+      "hw-octave-leap": {
+        "title": "Rychlý přeskok oktáv",
+        "desc": "Střídej hluboký tón pod C3 a vysoký tón nad C5 celkem 4× po sobě."
+      },
+      "hw-finger-drums": {
+        "title": "Finger-Drumming na padech",
+        "desc": "Zahraj 8 úderů na padech Launchpadu Mini [MK3] nebo na virtuálních padech."
+      },
+      "fs-chip8-boss": {
+        "title": "Postav 8bit Boss Lead v CHIP-8",
+        "desc": "Přepni ve Frankensoundu na šasi CHIP-8, zapni 8bit Arpeggio a přidej Zkreslení aspoň na 25 %."
+      },
+      "fs-stitch-haunted": {
+        "title": "Sešij Haunted Music Box + Fuzz",
+        "desc": "V šasi STITCH vyber v Komoře A Haunted Music Box, v Komoře B Fuzz Saw a Zkreslení nad 45 %."
+      },
+      "fs-ambient-voxel": {
+        "title": "Ambientní Voxel prostor",
+        "desc": "V laboratoři Frankensound nastav Prostor (Reverb) alespoň na 60 % a Dozvuk nad 55 %."
+      }
+    }
+  },
+  "gamification": {
+    "streak": "Série {{days}} dní",
+    "totalXp": "Celkem XP",
+    "minutesPlayed": "Odehrané minuty",
+    "songsDone": "Dohrané skladby",
+    "missionsDone": "Splněné mise",
+    "maxRank": "Maximální hodnost dosažena!",
+    "dailySparkTitle": "Denní jiskra (Daily Spark)",
+    "dailyTasks": {
+      "learn": "Dokonči jednu skladbu nebo misi ve VÝUCE",
+      "frankensound": "Vytvoř a ulož vlastní zvuk ve FRANKENSOUND",
+      "play": "Splň týdenní výzvu nebo jamuj ve STUDIU"
+    },
+    "weeklyBossLabel": "Týdenní Boss výzva",
+    "claimWeekly": "Splnit týdenní výzvu",
+    "weeklyCleared": "Týdenní výzva splněna!",
+    "skillTreeTitle": "Strom dovedností (5 větví)",
+    "branches": {
+      "rhythm": "Rytmus a riffing",
+      "melody": "Melodie a akordy",
+      "midi": "Ovládání MIDI hardwaru",
+      "frankensound": "Laboratoř Frankensound",
+      "production": "Studio a produkce"
+    },
+    "weekly": {
+      "w0": {
+        "title": "Přetvoř 8bitový riff do Nu-Metalu",
+        "desc": "V CHIP-8 nebo IRON-FX namíchej agresivní 8bit riff s fuzzem a zahraj 4 takty."
+      },
+      "w1": {
+        "title": "Boss Solo na 90 % přesnosti",
+        "desc": "Vyber libovolnou skladbu z kolekce Pixel & Boss a překonej 90 % přesnost."
+      },
+      "w2": {
+        "title": "Hororová hrací skříňka s metalovým zlomem",
+        "desc": "Ve STITCH sešij Haunted Music Box + Fuzz Saw a ulož Patch Kartu."
+      },
+      "w3": {
+        "title": "Rychlá punková smyčka 175 BPM",
+        "desc": "Natoč ve Studiu energickou 4taktní smyčku s bicí sadou Fast Punk."
+      }
+    }
+  },
   "profile": {
     "title": "Profil a motivace",
     "activeProfile": "Aktivní profil",

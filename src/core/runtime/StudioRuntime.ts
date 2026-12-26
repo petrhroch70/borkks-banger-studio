@@ -20,6 +20,15 @@ import {
   type FrankenKnobPath,
   type FrankenPatch,
 } from '../frankensound';
+import {
+  ACADEMY_MISSIONS,
+  createInitialGamificationState,
+  getCurrentWeeklyBoss,
+  getRankForXp,
+  normalizeDailyState,
+  type GamificationState,
+  type SkillBranchId,
+} from '../gamification/gamificationEngine';
 import { FeatureGate } from '../licensing/FeatureGate';
 import { MultiMidiRouter } from '../midi/MultiMidiRouter';
 import { VirtualMidiAdapter } from '../midi/VirtualMidiAdapter';
@@ -63,6 +72,7 @@ export interface StudioRuntimeSnapshot {
   launchpadFadersActive: boolean;
   importedSongs: LearnSong[];
   songRecords: Record<string, SongBestRecord>;
+  gamification: GamificationState;
 }
 
 /**
@@ -94,6 +104,8 @@ export class StudioRuntime {
   private launchpadFadersActive = false;
   private importedSongs: LearnSong[] = [];
   private songRecords: Record<string, SongBestRecord> = {};
+  private gamification: GamificationState = createInitialGamificationState();
+  private sessionTimer: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<(snapshot: StudioRuntimeSnapshot) => void>();
   private cleanupFns: Array<() => void> = [];
 
@@ -141,7 +153,20 @@ export class StudioRuntime {
 
     await this.loadUserFrankenPatches();
     await this.loadLearnData();
+    await this.loadGamificationData();
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
+
+    // Track active studio minutes every 60 seconds
+    this.sessionTimer = setInterval(() => {
+      if (this.audio.isUnlocked()) {
+        this.gamification = {
+          ...this.gamification,
+          minutesPlayed: this.gamification.minutesPlayed + 1,
+        };
+        void this.persistGamification();
+        this.emitSnapshot();
+      }
+    }, 60000);
 
     await this.midiRouter.registerAdapter(this.webMidi);
     await this.midiRouter.registerAdapter(this.virtualMidi);
@@ -211,6 +236,7 @@ export class StudioRuntime {
       launchpadFadersActive: this.launchpadFadersActive,
       importedSongs: this.importedSongs,
       songRecords: { ...this.songRecords },
+      gamification: structuredClone(this.gamification),
     };
   }
 
@@ -343,6 +369,8 @@ export class StudioRuntime {
     this.userFrankenPatches = [saved, ...this.userFrankenPatches];
     this.activeFrankenPatch = structuredClone(saved);
     await this.storage.set('franken-patches', 'my-sounds-v1', this.userFrankenPatches);
+    this.gamification.patchesSaved += 1;
+    await this.awardXp(80, 'frankensound', 'frankensound');
     this.emitSnapshot();
     return saved;
   }
@@ -429,11 +457,91 @@ export class StudioRuntime {
     };
 
     await this.storage.set('learn-records', 'best-v1', this.songRecords);
+    this.gamification.songsCompleted += 1;
+    await this.awardXp(Math.max(50, Math.round(result.accuracyPercent * 1.4)), 'melody', 'learn');
     if (isNewRecord && result.accuracyPercent >= 70) {
       this.midiRouter.triggerLaunchpadCelebration('NEW RECORD!', { r: 0, g: 127, b: 90 });
     }
     this.emitSnapshot();
     return { isNewRecord };
+  }
+
+  async awardXp(
+    amount: number,
+    branch: SkillBranchId,
+    dailyCategory?: 'learn' | 'frankensound' | 'play'
+  ): Promise<{ leveledUp: boolean; newRank: string }> {
+    const prevRank = getRankForXp(this.gamification.xp);
+    let bonus = 0;
+
+    if (dailyCategory) {
+      this.gamification.dailyTasks = this.gamification.dailyTasks.map((task) => {
+        if (task.category === dailyCategory && !task.completed) {
+          bonus += task.xpReward;
+          return { ...task, completed: true };
+        }
+        return task;
+      });
+    }
+
+    this.gamification.xp += amount + bonus;
+    this.gamification.skillPoints[branch] = Math.min(
+      500,
+      (this.gamification.skillPoints[branch] ?? 0) + amount
+    );
+
+    const nextRank = getRankForXp(this.gamification.xp);
+    const leveledUp = nextRank.id !== prevRank.id;
+    await this.persistGamification();
+
+    if (leveledUp) {
+      const text = nextRank.id === 'banger-boss' ? 'BANGER BOSS!' : 'LEVEL UP!';
+      this.midiRouter.triggerLaunchpadCelebration(text, { r: 127, g: 95, b: 0 });
+    }
+
+    this.emitSnapshot();
+    return { leveledUp, newRank: nextRank.name };
+  }
+
+  async completeAcademyMission(missionId: string): Promise<boolean> {
+    const mission = ACADEMY_MISSIONS.find((m) => m.id === missionId);
+    if (!mission) return false;
+    const already = this.gamification.completedMissionIds.includes(missionId);
+    if (!already) {
+      this.gamification.completedMissionIds = [...this.gamification.completedMissionIds, missionId];
+      await this.awardXp(mission.xpReward, mission.branch, mission.kind === 'frankensound' ? 'frankensound' : 'learn');
+      this.midiRouter.triggerLaunchpadCelebration('MISSION CLEAR!', { r: 0, g: 120, b: 127 });
+    }
+    return !already;
+  }
+
+  async claimWeeklyBossChallenge(): Promise<boolean> {
+    const boss = getCurrentWeeklyBoss();
+    if (this.gamification.completedWeeklyKeys.includes(boss.weekKey)) return false;
+    this.gamification.completedWeeklyKeys = [...this.gamification.completedWeeklyKeys, boss.weekKey];
+    await this.awardXp(boss.xpReward, 'production', 'play');
+    this.midiRouter.triggerLaunchpadCelebration('BOSS CLEARED!', { r: 127, g: 20, b: 90 });
+    return true;
+  }
+
+  private async loadGamificationData(): Promise<void> {
+    const saved = await this.storage.get<GamificationState>('gamification', 'progress-v1');
+    if (saved && typeof saved.xp === 'number') {
+      this.gamification = normalizeDailyState({
+        ...createInitialGamificationState(),
+        ...saved,
+        skillPoints: {
+          ...createInitialGamificationState().skillPoints,
+          ...(saved.skillPoints ?? {}),
+        },
+      });
+    } else {
+      this.gamification = createInitialGamificationState();
+    }
+  }
+
+  private async persistGamification(): Promise<void> {
+    await this.storage.set('gamification', 'progress-v1', this.gamification);
   }
 
   selectPreset(presetId: string): void {
@@ -556,6 +664,10 @@ export class StudioRuntime {
   }
 
   async dispose(): Promise<void> {
+    if (this.sessionTimer) {
+      clearInterval(this.sessionTimer);
+      this.sessionTimer = null;
+    }
     for (const fn of this.cleanupFns) fn();
     this.cleanupFns = [];
     await this.midiRouter.dispose();

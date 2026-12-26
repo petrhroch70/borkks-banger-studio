@@ -7,6 +7,7 @@ import { LearnView } from './features/learn/LearnView';
 import { SectionPlaceholder } from './features/placeholders/SectionPlaceholder';
 import { PlayView } from './features/play/PlayView';
 import { ProfileView } from './features/profile/ProfileView';
+import { ACCENT_THEMES, useProfileStore } from './store/useProfileStore';
 import { useStudioStore } from './store/useStudioStore';
 
 export function App() {
@@ -14,6 +15,14 @@ export function App() {
   const initRuntime = useStudioStore((s) => s.initRuntime);
   const loadFrankenPatch = useStudioStore((s) => s.loadFrankenPatch);
   const setActiveSection = useStudioStore((s) => s.setActiveSection);
+  const activeProfile = useProfileStore(
+    (s) => s.profiles.find((p) => p.id === s.activeProfileId) ?? s.profiles[0]!
+  );
+
+  useEffect(() => {
+    const theme = ACCENT_THEMES[activeProfile.accent];
+    document.documentElement.style.setProperty('--bbs-accent', theme.hex);
+  }, [activeProfile.accent]);
 
   useEffect(() => {
     void initRuntime().then(() => {

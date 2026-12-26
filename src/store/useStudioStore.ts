@@ -7,6 +7,7 @@ import type {
 } from '../core/audio/types';
 import type { ScaleId } from '../core/audio/musicTheory';
 import type { FrankenChassisId, FrankenKnobPath, FrankenPatch } from '../core/frankensound/types';
+import type { SkillBranchId } from '../core/gamification/gamificationEngine';
 import type { LearnSessionResult } from '../core/learn/learnEvaluator';
 import type { MidiNormalizedEvent } from '../core/midi/types';
 import { getStudioRuntime, type StudioRuntimeSnapshot } from '../core/runtime/StudioRuntime';
@@ -63,6 +64,9 @@ interface StudioStoreState {
   addImportedLearnSong: (song: LearnSong) => Promise<void>;
   deleteImportedLearnSong: (songId: string) => Promise<void>;
   recordLearnResult: (result: LearnSessionResult) => Promise<{ isNewRecord: boolean }>;
+  completeAcademyMission: (missionId: string) => Promise<boolean>;
+  claimWeeklyBossChallenge: () => Promise<boolean>;
+  awardXp: (amount: number, branch: SkillBranchId, dailyCategory?: 'learn' | 'frankensound' | 'play') => Promise<void>;
   unlockAudio: () => Promise<void>;
   setVirtualMidiEnabled: (enabled: boolean) => void;
   setVirtualOctave: (octave: number) => void;
@@ -204,6 +208,14 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   deleteImportedLearnSong: (songId) => getStudioRuntime().deleteImportedLearnSong(songId),
 
   recordLearnResult: (result) => getStudioRuntime().recordLearnResult(result),
+
+  completeAcademyMission: (missionId) => getStudioRuntime().completeAcademyMission(missionId),
+
+  claimWeeklyBossChallenge: () => getStudioRuntime().claimWeeklyBossChallenge(),
+
+  awardXp: async (amount, branch, dailyCategory) => {
+    await getStudioRuntime().awardXp(amount, branch, dailyCategory);
+  },
 
   unlockAudio: async () => {
     await getStudioRuntime().unlockAudio();

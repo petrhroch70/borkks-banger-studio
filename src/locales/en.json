@@ -365,6 +365,96 @@
       "solo": "Solo"
     }
   },
+  "academy": {
+    "tabTitle": "MIDI & Sound Academy",
+    "completed": "COMPLETED",
+    "progress": "Mission Progress",
+    "practicePad": "Practice Pad (works with physical or Virtual MIDI)",
+    "openFrankensound": "Open FRANKENSOUND Lab",
+    "softHit": "Soft Hit",
+    "loudHit": "Loud Hit",
+    "kinds": {
+      "hardware": "Hardware Mission",
+      "frankensound": "Frankensound Mission"
+    },
+    "missions": {
+      "hw-grunge-dynamics": {
+        "title": "Grunge Dynamics (Quiet → Loud)",
+        "desc": "Play 3 soft notes (low velocity) followed by 3 loud notes like a grunge chorus."
+      },
+      "hw-pitch-bend": {
+        "title": "Rock Pitch Bend",
+        "desc": "Bend pitch smoothly up and down past ±65% with the Pitch Bend wheel."
+      },
+      "hw-mod-filter": {
+        "title": "Metal Filter Sweep",
+        "desc": "Sweep the Mod Wheel (or any CC) from below 20% all the way past 80%."
+      },
+      "hw-octave-leap": {
+        "title": "Rapid Octave Leap",
+        "desc": "Alternate between a low note below C3 and a high note above C5 4 times."
+      },
+      "hw-finger-drums": {
+        "title": "Finger-Drumming Pad Challenge",
+        "desc": "Hit 8 beats on your Launchpad Mini [MK3] or virtual pads."
+      },
+      "fs-chip8-boss": {
+        "title": "Build an 8-Bit Boss Lead in CHIP-8",
+        "desc": "Switch Frankensound to CHIP-8, enable the 8-bit Arpeggio, and push Drive past 25%."
+      },
+      "fs-stitch-haunted": {
+        "title": "Stitch Haunted Music Box + Fuzz",
+        "desc": "In STITCH select Haunted Music Box in Chamber A, Fuzz Saw in Chamber B, and Drive above 45%."
+      },
+      "fs-ambient-voxel": {
+        "title": "Ambient Voxel Space",
+        "desc": "In Frankensound Lab set Reverb to at least 60% and Release above 55%."
+      }
+    }
+  },
+  "gamification": {
+    "streak": "{{days}}-day streak",
+    "totalXp": "Total XP",
+    "minutesPlayed": "Minutes Played",
+    "songsDone": "Songs Completed",
+    "missionsDone": "Missions Cleared",
+    "maxRank": "Maximum rank achieved!",
+    "dailySparkTitle": "Daily Spark",
+    "dailyTasks": {
+      "learn": "Finish a song or mission in LEARN",
+      "frankensound": "Sculpt and save a custom patch in FRANKENSOUND",
+      "play": "Complete a Weekly Boss Challenge or jam in STUDIO"
+    },
+    "weeklyBossLabel": "Weekly Boss Challenge",
+    "claimWeekly": "Complete Weekly Challenge",
+    "weeklyCleared": "Weekly Challenge Cleared!",
+    "skillTreeTitle": "Skill Tree (5 Branches)",
+    "branches": {
+      "rhythm": "Rhythm & Riffing",
+      "melody": "Melody & Chords",
+      "midi": "MIDI Hardware Control",
+      "frankensound": "Frankensound Lab",
+      "production": "Studio & Production"
+    },
+    "weekly": {
+      "w0": {
+        "title": "Turn an 8-Bit Riff into Nu-Metal",
+        "desc": "Dial in an aggressive 8-bit fuzz patch in CHIP-8 or IRON-FX and jam 4 bars."
+      },
+      "w1": {
+        "title": "Boss Solo at 90% Accuracy",
+        "desc": "Pick any song from Pixel & Boss and score at least 90% accuracy."
+      },
+      "w2": {
+        "title": "Haunted Music Box Metal Breakdown",
+        "desc": "Combine Haunted Music Box + Fuzz Saw in STITCH and export a Patch Card."
+      },
+      "w3": {
+        "title": "Fast 175 BPM Punk Loop",
+        "desc": "Record an energetic 4-bar loop in Studio with the Fast Punk kit."
+      }
+    }
+  },
   "profile": {
     "title": "Profile & Motivation",
     "activeProfile": "Active Profile",

@@ -92,11 +92,11 @@
 - [x] 60 FPS Falling Notes Canvas Engine (Wait Mode, 40–120 %, A–B Loop, 61/25/88 kalibrace, L/R režimy, detektor akordů)
 - [x] Volitelná notová osnova přes `vexflow` + hodnocení přesnosti (Perfect/Great/Good/Miss, kombo, rozbor sekcí, rekordy)
 
-## Milník M4 — MIDI & Sound Akademie, gamifikace a profil Borkk
-- [ ] 8 interaktivních misí (5 hardwarových + 3 Frankensound) s živým vyhodnocením
-- [ ] Gamifikační jádro (`src/core/gamification/`): XP, 6 hodností, Daily Spark, Streak, Skill Tree (5 větví), Weekly Boss Challenge
-- [ ] Plnohodnotná obrazovka PROFIL (přepínání/tvorba profilů, CSS proměnné akcentu, statistiky, Skill Tree)
-- [ ] Hardwarové oslavy na Launchpad Mini [MK3] (`03h` RGB vlna + `07h` běžící text)
+## Milník M4 — MIDI & Sound Akademie, gamifikace a profil Borkk (DOKONČENO)
+- [x] 8 interaktivních misí (5 hardwarových + 3 Frankensound) s živým vyhodnocením
+- [x] Gamifikační jádro (`src/core/gamification/`): XP, 6 hodností, Daily Spark, Streak, Skill Tree (5 větví), Weekly Boss Challenge
+- [x] Plnohodnotná obrazovka PROFIL (přepínání/tvorba profilů, CSS proměnné akcentu, statistiky, Skill Tree)
+- [x] Hardwarové oslavy na Launchpad Mini [MK3] (`03h` RGB vlna + `07h` běžící text)
 
 ## Milník M5 — Režim STUDIO: 8stopý Clip Launcher, Mini Piano Roll a Mic Sampler
 - [ ] Mikrofonní Sampler (`src/core/audio/MicSampler.ts`): záznam + import audio souboru, Canvas ořez, Normalizace, Revers, Pitch/FX + 3 akce (chromatický nástroj, Pad, STITCH)
