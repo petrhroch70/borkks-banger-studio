@@ -99,6 +99,11 @@ const LOOP_PATTERNS: Readonly<Record<string, LoopPattern>> = {
   },
 };
 
+export interface JamRealTriggers {
+  onDrumHit: (kind: 'kick' | 'snare' | 'hihatClosed', velocity: number) => boolean;
+  onBassNote: (midiNote: number, durationSec: number, velocity: number) => boolean;
+}
+
 export class JamCompanion {
   readonly output: Tone.Gain;
 
@@ -109,12 +114,17 @@ export class JamCompanion {
   private readonly hat: Tone.NoiseSynth;
   private readonly bass: Tone.MonoSynth;
   private sequence: Tone.Sequence<number> | null = null;
+  private realTriggers: JamRealTriggers | null = null;
 
   private activeLoopId = STARTER_JAM_LOOPS[0]?.id ?? 'classic-metal';
   private bpm = STARTER_JAM_LOOPS[0]?.defaultBpm ?? 140;
   private playing = false;
   private currentStep = 0;
   private stepListeners = new Set<(step: number) => void>();
+
+  setRealTriggers(triggers: JamRealTriggers | null): void {
+    this.realTriggers = triggers;
+  }
 
   constructor() {
     this.output = new Tone.Gain(0.58);
@@ -215,18 +225,29 @@ export class JamCompanion {
           if (!activePattern) return;
 
           if (activePattern.kickSteps.includes(step)) {
-            this.kick.triggerAttackRelease('C1', '16n', time, 0.95);
+            if (!this.realTriggers?.onDrumHit('kick', 0.88)) {
+              this.kick.triggerAttackRelease('C1', '16n', time, 0.95);
+            }
           }
           if (activePattern.snareSteps.includes(step)) {
-            this.snareBody.triggerAttackRelease('E3', '16n', time, 0.75);
-            this.snare.triggerAttackRelease('16n', time, 0.8);
+            if (!this.realTriggers?.onDrumHit('snare', 0.82)) {
+              this.snareBody.triggerAttackRelease('E3', '16n', time, 0.75);
+              this.snare.triggerAttackRelease('16n', time, 0.8);
+            }
           }
           if (activePattern.hatSteps.includes(step)) {
-            this.hat.triggerAttackRelease('32n', time, step % 4 === 0 ? 0.55 : 0.3);
+            const hatVel = step % 4 === 0 ? 0.52 : 0.3;
+            if (!this.realTriggers?.onDrumHit('hihatClosed', hatVel)) {
+              this.hat.triggerAttackRelease('32n', time, hatVel);
+            }
           }
           const bassNote = activePattern.bassNotes[step];
           if (bassNote) {
-            this.bass.triggerAttackRelease(bassNote, '16n', time, 0.78);
+            const midi = Tone.Frequency(bassNote).toMidi();
+            const stepSec = Math.max(0.12, 15 / this.bpm);
+            if (!this.realTriggers?.onBassNote(midi, stepSec * 1.4, 0.72)) {
+              this.bass.triggerAttackRelease(bassNote, '16n', time, 0.78);
+            }
           }
 
           Tone.getDraw().schedule(() => {

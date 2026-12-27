@@ -2,8 +2,9 @@ import * as Tone from 'tone';
 import type { DrumPadSpec, HdSampleConfig, RealDrumKitFolder } from './types';
 
 /**
- * Maps any HD provider/instrument request to our locally bundled FluidR3_GM
- * multi-sample files inside `public/samples/sf/*.js` (100% offline, bundled inside .exe).
+ * Maps any HD provider/instrument request to our locally bundled MusyngKite / FluidR3_GM
+ * multi-sample files inside `public/samples/sf/*.js` (or `public/samples/salamander/*.mp3`
+ * for acoustic concert grand pianos). 100% offline, bundled inside .exe and web build.
  */
 export function resolveLocalSoundfontInstrument(config: HdSampleConfig): string {
   if (config.provider === 'splendid-piano') return 'acoustic_grand_piano';
@@ -28,6 +29,21 @@ const FLAT_TO_SHARP: Readonly<Record<string, string>> = {
   Bb: 'A#',
 };
 
+const NOTE_TO_SEMITONE: Readonly<Record<string, number>> = {
+  C: 0,
+  'C#': 1,
+  D: 2,
+  'D#': 3,
+  E: 4,
+  F: 5,
+  'F#': 6,
+  G: 7,
+  'G#': 8,
+  A: 9,
+  'A#': 10,
+  B: 11,
+};
+
 function normalizeNoteName(note: string): string {
   const m = /^([A-G]b)(-?\d)$/.exec(note);
   if (!m) return note;
@@ -35,9 +51,19 @@ function normalizeNoteName(note: string): string {
   return sharp ? `${sharp}${m[2]}` : note;
 }
 
+function noteNameToMidi(note: string): number | null {
+  const normalized = normalizeNoteName(note);
+  const m = /^([A-G]#?)(-?\d)$/.exec(normalized);
+  if (!m) return null;
+  const semitone = NOTE_TO_SEMITONE[m[1]!];
+  if (semitone === undefined) return null;
+  const octave = Number(m[2]);
+  return (octave + 1) * 12 + semitone;
+}
+
 /**
- * Clean, deterministic parser for our locally bundled MIDI.js FluidR3_GM soundfont files.
- * Works regardless of whether the file has a trailing comma or standard JSON formatting.
+ * Clean, deterministic parser for our locally bundled MIDI.js soundfont files.
+ * Works regardless of trailing commas or whitespace formatting.
  */
 export function parseMidiJsSoundfont(source: string): Record<string, string> {
   const assignIdx = source.indexOf('MIDI.Soundfont.');
@@ -68,6 +94,9 @@ export function base64DataUriToArrayBuffer(dataUri: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+/**
+ * 22 stereo Yamaha C5 Salamander Concert Grand samples (every minor third A1..C7).
+ */
 const SALAMANDER_NOTES: Readonly<Record<string, string>> = {
   A1: '/samples/salamander/A1.mp3',
   C2: '/samples/salamander/C2.mp3',
@@ -105,19 +134,58 @@ const DRUM_KINDS: ReadonlyArray<DrumPadSpec['kind'] | 'sub808'> = [
   'sub808',
 ];
 
+interface LoadedSampleBank {
+  buffers: Map<number, AudioBuffer>;
+  midiKeys: number[];
+  isPiano: boolean;
+  isLongDecay: boolean;
+  gainScale: number;
+}
+
+interface ActiveSampleVoice {
+  source: ReturnType<ReturnType<typeof Tone.getContext>['createBufferSource']>;
+  gainNode: ReturnType<ReturnType<typeof Tone.getContext>['createGain']>;
+  filterNode: ReturnType<ReturnType<typeof Tone.getContext>['createBiquadFilter']> | null;
+  releaseTc: number;
+  released: boolean;
+  stopTimer: number | null;
+}
+
+const PIANO_INSTRUMENTS = new Set([
+  'acoustic_grand_piano',
+  'bright_acoustic_piano',
+  'electric_grand_piano',
+  'honkytonk_piano',
+  'electric_piano_1',
+  'electric_piano_2',
+]);
+
+const LONG_DECAY_INSTRUMENTS = new Set([
+  'music_box',
+  'celesta',
+  'orchestral_harp',
+  'vibraphone',
+  'marimba',
+  'glockenspiel',
+  'tubular_bells',
+  'kalimba',
+  'tinkle_bell',
+]);
+
 /**
- * Pure core HD multi-sample & real studio drum engine built natively on Tone.Sampler + Tone.getContext().
- * - Zero third-party parser quirks and zero rawContext/standardized-audio-context mismatches!
- * - Decodes all 118 locally bundled FluidR3_GM real MP3 multi-samples directly into Tone.Sampler
- *   routed through FxRack -> Glue Compressor -> Tone.Limiter(-1).
- * - Decodes all 5 locally bundled real drum machine kits (LM-2, TR-808, Casio-RZ1, MFB-512, Roland CR-8000).
+ * Pure audiophile native Web Audio polyphonic multi-sample & real studio drum engine.
+ * - Plays decoded stereo AudioBuffers directly via native AudioBufferSourceNode into a
+ *   clean Tone.Gain output (routed to FxRack True-Bypass -> masterGain -> Tone.Limiter(-1)).
+ * - Zero Tone.Sampler hard exponential cutoffs, zero clipping, natural piano damper release,
+ *   velocity-sensitive tonal brightness, and full sustain pedal support!
  */
 export class HdSampleEngine {
-  private destination: Tone.ToneAudioNode | null = null;
-  private cache = new Map<string, Tone.Sampler>();
+  private outputBus: Tone.Gain | null = null;
+  private banks = new Map<string, LoadedSampleBank>();
   private loadingPromises = new Map<string, Promise<boolean>>();
   private readyIds = new Set<string>();
-  private drumKits = new Map<RealDrumKitFolder, Map<string, Tone.ToneAudioBuffer>>();
+  private activeVoices = new Map<string, ActiveSampleVoice[]>();
+  private drumKits = new Map<RealDrumKitFolder, Map<string, AudioBuffer>>();
   private drumKitLoading = new Set<RealDrumKitFolder>();
   private loadingId: string | null = null;
   private lastError: string | null = null;
@@ -125,7 +193,12 @@ export class HdSampleEngine {
   private listeners = new Set<() => void>();
 
   attach(destination: Tone.ToneAudioNode): void {
-    this.destination = destination;
+    if (this.outputBus) {
+      this.outputBus.disconnect();
+      this.outputBus.connect(destination);
+      return;
+    }
+    this.outputBus = new Tone.Gain(1).connect(destination);
   }
 
   subscribe(listener: () => void): () => void {
@@ -148,7 +221,16 @@ export class HdSampleEngine {
   }
 
   isReady(cacheKey: string): boolean {
-    return this.readyIds.has(cacheKey) && this.cache.has(cacheKey);
+    return this.readyIds.has(cacheKey) && this.banks.has(cacheKey);
+  }
+
+  private getToneContext() {
+    return Tone.getContext();
+  }
+
+  private getOutputAudioNode() {
+    if (!this.outputBus) return null;
+    return this.outputBus.input;
   }
 
   /** Preload default LM-2 studio kit + TR-808 sub808 on first audio unlock. */
@@ -156,13 +238,14 @@ export class HdSampleEngine {
     await Promise.all([this.loadRealDrumKit('lm2'), this.loadRealDrumKit('tr808')]);
   }
 
-  /** Load any of the 5 locally bundled real drum machine kits into ToneAudioBuffers (~40 KB each). */
+  /** Load any of the 5 locally bundled real drum machine kits into native AudioBuffers. */
   async loadRealDrumKit(kitFolder: RealDrumKitFolder): Promise<void> {
     if (this.drumKits.has(kitFolder) || this.drumKitLoading.has(kitFolder)) return;
+    const ctx = this.getToneContext();
+
     this.drumKitLoading.add(kitFolder);
     try {
-      const ctx = Tone.getContext();
-      const map = new Map<string, Tone.ToneAudioBuffer>();
+      const map = new Map<string, AudioBuffer>();
       await Promise.all(
         DRUM_KINDS.map(async (kind) => {
           try {
@@ -171,7 +254,7 @@ export class HdSampleEngine {
             if (!res.ok) return;
             const arr = await res.arrayBuffer();
             const decoded = await ctx.decodeAudioData(arr);
-            map.set(kind, new Tone.ToneAudioBuffer(decoded));
+            map.set(kind, decoded);
           } catch {
             // Skip any missing slot
           }
@@ -185,42 +268,46 @@ export class HdSampleEngine {
     }
   }
 
-  /** Play a real bundled studio drum sample directly into FxRack -> Limiter(-1). */
+  /** Play a real bundled studio drum sample directly via native AudioBufferSourceNode. */
   triggerRealDrum(
     kind: DrumPadSpec['kind'] | 'sub808',
     velocity01 = 0.9,
     kitFolder: RealDrumKitFolder = 'lm2'
   ): boolean {
-    if (!this.destination) return false;
+    const ctx = this.getToneContext();
+    const outNode = this.getOutputAudioNode();
+    if (!outNode) return false;
+
     const preferredKit = this.drumKits.get(kitFolder);
-    // For the dedicated 808 pad on default LM-2 kit, use authentic TR-808 boom!
     const buf =
       kind === 'sub808' && kitFolder === 'lm2'
         ? this.drumKits.get('tr808')?.get('sub808') ?? preferredKit?.get(kind)
         : preferredKit?.get(kind) ?? this.drumKits.get('lm2')?.get(kind);
-    if (!buf || !buf.loaded) return false;
+    if (!buf) return false;
 
-    const gain = new Tone.Gain(Math.max(0.1, Math.min(1.25, velocity01 * 1.1))).connect(
-      this.destination
-    );
-    const src = new Tone.ToneBufferSource({
-      url: buf,
-      onended: () => {
-        src.dispose();
-        gain.dispose();
-      },
-    }).connect(gain);
-    src.start(Tone.now());
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.max(0.08, Math.min(1.0, velocity01 * 0.88)), now);
+
+    src.connect(gain);
+    gain.connect(outNode);
+    src.onended = () => {
+      src.disconnect();
+      gain.disconnect();
+    };
+    src.start(now);
     return true;
   }
 
-  async ensureLoaded(presetId: string, config: HdSampleConfig): Promise<boolean> {
+  /** Load an instrument directly by cache key (e.g. 'acoustic_grand_piano' or 'electric_bass_pick'). */
+  async ensureInstrumentKeyLoaded(cacheKey: string, presetId = cacheKey): Promise<boolean> {
     this.activeId = presetId;
     this.lastError = null;
 
-    const cacheKey = resolveLocalSoundfontInstrument(config);
-
-    if (this.cache.has(cacheKey) && this.readyIds.has(cacheKey)) {
+    if (this.banks.has(cacheKey) && this.readyIds.has(cacheKey)) {
       this.readyIds.add(presetId);
       if (this.loadingId === presetId) this.loadingId = null;
       this.emit();
@@ -237,28 +324,30 @@ export class HdSampleEngine {
       return ok;
     }
 
-    if (!this.destination) return false;
+    if (!this.outputBus) return false;
+    const ctx = this.getToneContext();
 
     this.loadingId = presetId;
     this.emit();
 
     const loadTask = (async (): Promise<boolean> => {
       try {
-        const ctx = Tone.getContext();
-        const decodedUrls: Record<string, Tone.ToneAudioBuffer> = {};
+        const buffers = new Map<number, AudioBuffer>();
         const isSalamander = cacheKey === 'acoustic_grand_piano';
 
         if (isSalamander) {
           await Promise.all(
             Object.entries(SALAMANDER_NOTES).map(async ([noteName, url]) => {
+              const midi = noteNameToMidi(noteName);
+              if (midi === null) return;
               try {
                 const res = await fetch(url);
                 if (!res.ok) return;
-                const arrayBuf = await res.arrayBuffer();
-                const audioBuf = await ctx.decodeAudioData(arrayBuf);
-                decodedUrls[noteName] = new Tone.ToneAudioBuffer(audioBuf);
+                const arr = await res.arrayBuffer();
+                const decoded = await ctx.decodeAudioData(arr);
+                buffers.set(midi, decoded);
               } catch {
-                // Skip individual note decode failure
+                // Skip individual note failure
               }
             })
           );
@@ -272,40 +361,41 @@ export class HdSampleEngine {
 
           await Promise.all(
             Object.entries(noteDataUris).map(async ([noteName, dataUri]) => {
+              const midi = noteNameToMidi(noteName);
+              if (midi === null) return;
               try {
                 const arrayBuf = base64DataUriToArrayBuffer(dataUri);
-                const audioBuf = await ctx.decodeAudioData(arrayBuf);
-                decodedUrls[noteName] = new Tone.ToneAudioBuffer(audioBuf);
+                const decoded = await ctx.decodeAudioData(arrayBuf);
+                buffers.set(midi, decoded);
               } catch {
-                // Skip any single note decode error without failing the instrument
+                // Skip single note decode error
               }
             })
           );
         }
 
-        if (Object.keys(decodedUrls).length === 0) {
+        if (buffers.size === 0) {
           throw new Error(`No audio buffers decoded for ${cacheKey}`);
         }
 
-        // Trim LRU cache if more than 10 HD instruments are loaded in RAM
-        if (this.cache.size >= 10) {
-          const oldestKey = this.cache.keys().next().value;
-          if (oldestKey && oldestKey !== cacheKey) {
-            const oldSampler = this.cache.get(oldestKey);
-            oldSampler?.releaseAll();
-            oldSampler?.dispose();
-            this.cache.delete(oldestKey);
+        // Trim LRU bank cache if more than 12 instruments are decoded in RAM
+        if (this.banks.size >= 12) {
+          const oldestKey = this.banks.keys().next().value;
+          if (oldestKey && oldestKey !== cacheKey && oldestKey !== 'acoustic_grand_piano') {
+            this.banks.delete(oldestKey);
             this.readyIds.delete(oldestKey);
           }
         }
 
-        const sampler = new Tone.Sampler({
-          urls: decodedUrls,
-          release: isSalamander ? 0.75 : 0.45,
-          volume: isSalamander ? 3 : 2,
-        }).connect(this.destination!);
+        const midiKeys = Array.from(buffers.keys()).sort((a, b) => a - b);
+        this.banks.set(cacheKey, {
+          buffers,
+          midiKeys,
+          isPiano: PIANO_INSTRUMENTS.has(cacheKey),
+          isLongDecay: LONG_DECAY_INSTRUMENTS.has(cacheKey),
+          gainScale: isSalamander ? 0.88 : 0.72,
+        });
 
-        this.cache.set(cacheKey, sampler);
         this.readyIds.add(cacheKey);
         this.readyIds.add(presetId);
         if (this.loadingId === presetId) {
@@ -314,7 +404,7 @@ export class HdSampleEngine {
         this.emit();
         return true;
       } catch (err) {
-        this.cache.delete(cacheKey);
+        this.banks.delete(cacheKey);
         this.readyIds.delete(cacheKey);
         if (this.loadingId === presetId) {
           this.loadingId = null;
@@ -331,6 +421,156 @@ export class HdSampleEngine {
     return loadTask;
   }
 
+  async ensureLoaded(presetId: string, config: HdSampleConfig): Promise<boolean> {
+    const cacheKey = resolveLocalSoundfontInstrument(config);
+    return this.ensureInstrumentKeyLoaded(cacheKey, presetId);
+  }
+
+  private findClosestMidi(midiKeys: number[], targetMidi: number): number {
+    let best = midiKeys[0]!;
+    let bestDist = Math.abs(targetMidi - best);
+    for (let i = 1; i < midiKeys.length; i += 1) {
+      const candidate = midiKeys[i]!;
+      const dist = Math.abs(targetMidi - candidate);
+      if (dist < bestDist) {
+        best = candidate;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  private spawnVoice(
+    cacheKey: string,
+    presetId: string,
+    midiNote: number,
+    velocity01: number,
+    pitchBendSemitones = 0,
+    autoDurationSec?: number
+  ): boolean {
+    const bank = this.banks.get(cacheKey);
+    const ctx = this.getToneContext();
+    const outNode = this.getOutputAudioNode();
+    if (!bank || !outNode || bank.midiKeys.length === 0) return false;
+
+    const targetPitch = midiNote + pitchBendSemitones;
+    const closestMidi = this.findClosestMidi(bank.midiKeys, targetPitch);
+    const audioBuf = bank.buffers.get(closestMidi);
+    if (!audioBuf) return false;
+
+    const now = ctx.currentTime;
+    const playbackRate = Math.pow(2, (targetPitch - closestMidi) / 12);
+    const safeVel = Math.max(0.06, Math.min(1, velocity01));
+    // Musical velocity curve for expressive dynamic range without clipping the master limiter
+    const targetGain = Math.pow(safeVel, 1.3) * bank.gainScale;
+
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuf;
+    source.playbackRate.setValueAtTime(playbackRate, now);
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(0.0001, now);
+    gainNode.gain.linearRampToValueAtTime(targetGain, now + 0.003);
+
+    // Subtle acoustic tonal warmth: soft hits on piano or Felt Piano gently tame high brightness
+    let filterNode: ReturnType<typeof ctx.createBiquadFilter> | null = null;
+    const isFelt = presetId === 'voxel-felt-piano';
+    if (isFelt) {
+      filterNode = ctx.createBiquadFilter();
+      filterNode.type = 'lowpass';
+      filterNode.frequency.setValueAtTime(2200 + safeVel * 1400, now);
+      filterNode.Q.setValueAtTime(0.5, now);
+    } else if (bank.isPiano && safeVel < 0.72) {
+      filterNode = ctx.createBiquadFilter();
+      filterNode.type = 'lowpass';
+      filterNode.frequency.setValueAtTime(3600 + safeVel * 14000, now);
+      filterNode.Q.setValueAtTime(0.5, now);
+    }
+
+    if (filterNode) {
+      source.connect(filterNode);
+      filterNode.connect(gainNode);
+    } else {
+      source.connect(gainNode);
+    }
+    gainNode.connect(outNode);
+
+    const releaseTc = bank.isLongDecay ? 0.38 : bank.isPiano ? 0.22 : 0.12;
+    const voiceKey = `${cacheKey}:${midiNote}`;
+
+    const voice: ActiveSampleVoice = {
+      source,
+      gainNode,
+      filterNode,
+      releaseTc,
+      released: false,
+      stopTimer: null,
+    };
+
+    const cleanupVoice = () => {
+      if (voice.stopTimer !== null) {
+        window.clearTimeout(voice.stopTimer);
+        voice.stopTimer = null;
+      }
+      try {
+        source.disconnect();
+        filterNode?.disconnect();
+        gainNode.disconnect();
+      } catch {
+        // ignore already disconnected nodes
+      }
+      const list = this.activeVoices.get(voiceKey);
+      if (list) {
+        const idx = list.indexOf(voice);
+        if (idx >= 0) list.splice(idx, 1);
+        if (list.length === 0) this.activeVoices.delete(voiceKey);
+      }
+    };
+
+    source.onended = cleanupVoice;
+
+    // Soft voice cap per key (max 4 overlapping strikes on the exact same key)
+    const existing = this.activeVoices.get(voiceKey) ?? [];
+    if (existing.length >= 4) {
+      const oldest = existing.shift();
+      if (oldest) this.releaseSingleVoice(oldest, 0.04);
+    }
+    existing.push(voice);
+    this.activeVoices.set(voiceKey, existing);
+
+    source.start(now);
+
+    if (autoDurationSec !== undefined) {
+      const holdMs = Math.max(60, autoDurationSec * 1000);
+      voice.stopTimer = window.setTimeout(() => {
+        this.releaseSingleVoice(voice);
+      }, holdMs);
+    }
+
+    if (!this.readyIds.has(presetId)) {
+      this.readyIds.add(presetId);
+    }
+    return true;
+  }
+
+  private releaseSingleVoice(voice: ActiveSampleVoice, customTc?: number): void {
+    if (voice.released) return;
+    voice.released = true;
+    const ctx = this.getToneContext();
+
+    const now = ctx.currentTime;
+    const tc = customTc ?? voice.releaseTc;
+    try {
+      voice.gainNode.gain.cancelScheduledValues(now);
+      voice.gainNode.gain.setValueAtTime(Math.max(0.0001, voice.gainNode.gain.value), now);
+      voice.gainNode.gain.setTargetAtTime(0.0001, now, tc);
+      // Stop smoothly after ~5.5 time constants (-48 dB)
+      voice.source.stop(now + tc * 5.5 + 0.04);
+    } catch {
+      // ignore if source already ended
+    }
+  }
+
   noteOn(
     presetId: string,
     config: HdSampleConfig,
@@ -340,29 +580,37 @@ export class HdSampleEngine {
   ): boolean {
     const cacheKey = resolveLocalSoundfontInstrument(config);
     if (!this.readyIds.has(cacheKey)) return false;
-    const sampler = this.cache.get(cacheKey);
-    if (!sampler) return false;
-
-    const freq = Tone.Frequency(midiNote + pitchBendSemitones, 'midi').toFrequency();
-    sampler.triggerAttack(freq, Tone.now(), Math.max(0.08, Math.min(1, velocity01)));
-    if (!this.readyIds.has(presetId)) {
-      this.readyIds.add(presetId);
-    }
-    return true;
+    return this.spawnVoice(cacheKey, presetId, midiNote, velocity01, pitchBendSemitones);
   }
 
-  noteOff(config: HdSampleConfig, midiNote: number, pitchBendSemitones = 0): void {
+  noteOff(config: HdSampleConfig, midiNote: number, _pitchBendSemitones = 0): void {
     const cacheKey = resolveLocalSoundfontInstrument(config);
-    const sampler = this.cache.get(cacheKey);
-    if (!sampler) return;
-    const freq = Tone.Frequency(midiNote + pitchBendSemitones, 'midi').toFrequency();
-    sampler.triggerRelease(freq, Tone.now());
+    const voiceKey = `${cacheKey}:${midiNote}`;
+    const list = this.activeVoices.get(voiceKey);
+    if (!list || list.length === 0) return;
+    for (const voice of list) {
+      this.releaseSingleVoice(voice);
+    }
+  }
+
+  /** Play a timed real HD note (used by Learn Demo/Accompaniment & Jam Companion). */
+  triggerKeyNoteDuration(
+    cacheKey: string,
+    midiNote: number,
+    velocity01: number,
+    durationSec: number
+  ): boolean {
+    if (!this.readyIds.has(cacheKey)) return false;
+    return this.spawnVoice(cacheKey, cacheKey, midiNote, velocity01, 0, durationSec);
   }
 
   releaseAll(): void {
-    for (const sampler of this.cache.values()) {
-      sampler.releaseAll();
+    for (const list of this.activeVoices.values()) {
+      for (const voice of list) {
+        this.releaseSingleVoice(voice, 0.05);
+      }
     }
+    this.activeVoices.clear();
   }
 
   getActiveId(): string | null {
@@ -370,21 +618,16 @@ export class HdSampleEngine {
   }
 
   dispose(): void {
-    for (const sampler of this.cache.values()) {
-      sampler.releaseAll();
-      sampler.dispose();
-    }
-    for (const kit of this.drumKits.values()) {
-      for (const buf of kit.values()) buf.dispose();
-    }
-    this.cache.clear();
+    this.releaseAll();
+    this.outputBus?.dispose();
+    this.outputBus = null;
+    this.banks.clear();
     this.loadingPromises.clear();
     this.readyIds.clear();
     this.drumKits.clear();
     this.drumKitLoading.clear();
     this.loadingId = null;
     this.activeId = null;
-    this.destination = null;
   }
 
   private emit(): void {

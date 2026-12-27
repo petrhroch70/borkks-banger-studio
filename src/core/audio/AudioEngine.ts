@@ -178,8 +178,11 @@ export class AudioEngine {
   private insertAutoWah: Tone.AutoWah | null = null;
   private insertPhaser: Tone.Phaser | null = null;
   private insertTremolo: Tone.Tremolo | null = null;
-  private insertEq3: Tone.EQ3 | null = null;
-  private masterCompressor: Tone.Compressor | null = null;
+  private insertEqLow: Tone.Filter | null = null;
+  private insertEqMid: Tone.Filter | null = null;
+  private insertEqHigh: Tone.Filter | null = null;
+  private insertChainConnected = false;
+  private activeInsertIds = new Set<string>();
   private masterLimiter: Tone.Limiter | null = null;
   private spectrumAnalyser: Tone.Analyser | null = null;
   private waveformAnalyser: Tone.Analyser | null = null;
@@ -230,8 +233,9 @@ export class AudioEngine {
     this.ensureGraph();
     this.unlocked = Tone.getContext().state === 'running';
     if (this.unlocked) {
-      // Immediately preload bundled real studio drums (65 KB) & active HD instrument locally
+      // Immediately preload bundled real studio drums, Salamander Concert Grand & active HD instrument
       void this.hdSamples.loadRealDrums();
+      void this.hdSamples.ensureInstrumentKeyLoaded('acoustic_grand_piano', 'hd-splendid-grand');
       if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
         void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
       }
@@ -501,12 +505,70 @@ export class AudioEngine {
     return this.masterGain!;
   }
 
-  /** Play a short auxiliary accompaniment note (used by Learn mode auto-hand / preview) safely through master limiter. */
+  /** Play a short auxiliary accompaniment note (used by Learn mode auto-hand / preview) using real Salamander Grand! */
   playAuxNote(midiNote: number, durationSec: number, velocity = 0.65): void {
     if (!this.unlocked) return;
     this.ensureGraph();
-    const freq = midiToFrequency(midiNote);
-    this.auxSynth?.triggerAttackRelease(freq, Math.max(0.05, durationSec), Tone.now(), velocity);
+    // Always use genuine Yamaha C5 Salamander Concert Grand for Learn demos & auto-hand!
+    if (this.hdSamples.triggerKeyNoteDuration('acoustic_grand_piano', midiNote, velocity, durationSec)) {
+      return;
+    }
+    void this.hdSamples.ensureInstrumentKeyLoaded('acoustic_grand_piano', 'hd-splendid-grand').then((ok) => {
+      if (ok) {
+        this.hdSamples.triggerKeyNoteDuration('acoustic_grand_piano', midiNote, velocity, durationSec);
+      }
+    });
+  }
+
+  /** Lazily build and route WAM2 insert FX chain ONLY when user actively enables a WAM2 plugin (True-Bypass otherwise). */
+  private ensureInsertChainRouted(needed: boolean): void {
+    if (!this.masterGain || !this.masterLimiter) return;
+    if (needed === this.insertChainConnected) return;
+
+    try {
+      this.masterGain.disconnect();
+    } catch {
+      // ignore
+    }
+
+    if (!needed) {
+      // Pure audiophile wire: masterGain -> Tone.Limiter(-1) (zero phase/comb coloration!)
+      this.masterGain.connect(this.masterLimiter);
+      this.insertChainConnected = false;
+      return;
+    }
+
+    if (!this.insertEqHigh) {
+      this.insertEqHigh = new Tone.Filter({ type: 'highshelf', frequency: 3200, gain: 0 }).connect(
+        this.masterLimiter
+      );
+      this.insertEqMid = new Tone.Filter({ type: 'peaking', frequency: 1000, Q: 0.9, gain: 0 }).connect(
+        this.insertEqHigh
+      );
+      this.insertEqLow = new Tone.Filter({ type: 'lowshelf', frequency: 240, gain: 0 }).connect(
+        this.insertEqMid
+      );
+      this.insertTremolo = new Tone.Tremolo({ frequency: 4, depth: 0.7, wet: 0 })
+        .start()
+        .connect(this.insertEqLow);
+      this.insertPhaser = new Tone.Phaser({ frequency: 1.2, octaves: 3, baseFrequency: 350, wet: 0 }).connect(
+        this.insertTremolo
+      );
+      this.insertAutoWah = new Tone.AutoWah({ baseFrequency: 180, octaves: 4, sensitivity: -12, wet: 0 }).connect(
+        this.insertPhaser
+      );
+      this.insertCrusher = new Tone.BitCrusher(8).connect(this.insertAutoWah);
+      this.insertCrusher.wet.value = 0;
+      this.insertChorus = new Tone.Chorus({ frequency: 1.8, depth: 0.6, wet: 0 })
+        .start()
+        .connect(this.insertCrusher);
+      this.insertDistortion = new Tone.Distortion({ distortion: 0.5, oversample: '2x', wet: 0 }).connect(
+        this.insertChorus
+      );
+    }
+
+    this.masterGain.connect(this.insertDistortion!);
+    this.insertChainConnected = true;
   }
 
   /** Apply live WAM2 insert plugin DSP parameters before Tone.Limiter(-1). */
@@ -517,6 +579,14 @@ export class AudioEngine {
   ): void {
     if (!this.unlocked) return;
     this.ensureGraph();
+    if (bypassed) {
+      this.activeInsertIds.delete(descriptorId);
+    } else {
+      this.activeInsertIds.add(descriptorId);
+    }
+    this.ensureInsertChainRouted(this.activeInsertIds.size > 0);
+    if (!this.insertChainConnected) return;
+
     const get = (k: string, def = 0.5) => params.find((p) => p.id === k)?.value ?? def;
     const wet = bypassed ? 0 : get('mix', 0.65);
 
@@ -564,15 +634,15 @@ export class AudioEngine {
         }
         break;
       case 'wam2-studio-eq3':
-        if (this.insertEq3) {
+        if (this.insertEqLow && this.insertEqMid && this.insertEqHigh) {
           if (bypassed) {
-            this.insertEq3.low.value = 0;
-            this.insertEq3.mid.value = 0;
-            this.insertEq3.high.value = 0;
+            this.insertEqLow.gain.value = 0;
+            this.insertEqMid.gain.value = 0;
+            this.insertEqHigh.gain.value = 0;
           } else {
-            this.insertEq3.low.value = (get('low', 0.5) - 0.5) * 18;
-            this.insertEq3.mid.value = (get('mid', 0.5) - 0.5) * 18;
-            this.insertEq3.high.value = (get('high', 0.5) - 0.5) * 18;
+            this.insertEqLow.gain.value = (get('low', 0.5) - 0.5) * 16;
+            this.insertEqMid.gain.value = (get('mid', 0.5) - 0.5) * 16;
+            this.insertEqHigh.gain.value = (get('high', 0.5) - 0.5) * 16;
           }
         }
         break;
@@ -651,8 +721,13 @@ export class AudioEngine {
       }
       // Never play a cheap synthetic triangle fallback for HD instruments — decode (~50ms) and play the REAL sample!
       void this.hdSamples.ensureLoaded(presetId, cfg).then((ok) => {
-        if (ok && this.activePreset.id === presetId && this.heldNotes.has(midiNote)) {
+        if (!ok || this.activePreset.id !== presetId) return;
+        if (this.heldNotes.has(midiNote)) {
           this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, this.pitchBend * 2);
+        } else {
+          // Even on a quick first click right after page refresh, play a natural short strike of the real sample!
+          this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, this.pitchBend * 2);
+          window.setTimeout(() => this.hdSamples.noteOff(cfg, midiNote, this.pitchBend * 2), 260);
         }
       });
       return;
@@ -722,6 +797,9 @@ export class AudioEngine {
     if (!down && this.unlocked) {
       for (const note of this.sustainedNotes) {
         if (!this.heldNotes.has(note)) {
+          if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
+            this.hdSamples.noteOff(this.activePreset.hdSampleConfig, note, this.pitchBend * 2);
+          }
           const freq = midiToFrequency(note);
           this.standardSynth?.triggerRelease(freq, Tone.now());
           this.fmSynth?.triggerRelease(freq, Tone.now());
@@ -856,6 +934,9 @@ export class AudioEngine {
       await this.unlock();
     }
     this.ensureGraph();
+    // Preload real MusyngKite electric pick bass & studio drums so Jam Companion sounds realistic!
+    void this.hdSamples.loadRealDrums();
+    void this.hdSamples.ensureInstrumentKeyLoaded('electric_bass_pick', 'hd-pick-bass');
     return this.jamCompanion!.toggle();
   }
 
@@ -899,10 +980,11 @@ export class AudioEngine {
     this.insertAutoWah?.dispose();
     this.insertPhaser?.dispose();
     this.insertTremolo?.dispose();
-    this.insertEq3?.dispose();
+    this.insertEqLow?.dispose();
+    this.insertEqMid?.dispose();
+    this.insertEqHigh?.dispose();
     this.hdSamples.dispose();
     this.masterGain?.dispose();
-    this.masterCompressor?.dispose();
     this.spectrumAnalyser?.dispose();
     this.waveformAnalyser?.dispose();
     this.masterLimiter?.dispose();
@@ -923,9 +1005,12 @@ export class AudioEngine {
     this.insertAutoWah = null;
     this.insertPhaser = null;
     this.insertTremolo = null;
-    this.insertEq3 = null;
+    this.insertEqLow = null;
+    this.insertEqMid = null;
+    this.insertEqHigh = null;
+    this.insertChainConnected = false;
+    this.activeInsertIds.clear();
     this.masterGain = null;
-    this.masterCompressor = null;
     this.spectrumAnalyser = null;
     this.waveformAnalyser = null;
     this.mediaStreamDest = null;
@@ -936,14 +1021,9 @@ export class AudioEngine {
   private ensureGraph(): void {
     if (this.masterLimiter) return;
 
-    // Mandatory hearing protection: glue compressor -> hard limiter at -1 dBFS before destination
+    // Mandatory hearing protection: pure transparent masterGain -> Tone.Limiter(-1) -> destination!
+    // ZERO EQ3 MultibandSplit phase coloration, ZERO idle BitCrusher/AutoWah/Compressor pumping!
     this.masterLimiter = new Tone.Limiter(-1).toDestination();
-    this.masterCompressor = new Tone.Compressor({
-      threshold: -14,
-      ratio: 3.5,
-      attack: 0.01,
-      release: 0.15,
-    }).connect(this.masterLimiter);
     this.spectrumAnalyser = new Tone.Analyser('fft', 32);
     this.waveformAnalyser = new Tone.Analyser('waveform', 256);
     this.masterLimiter.connect(this.spectrumAnalyser);
@@ -955,30 +1035,12 @@ export class AudioEngine {
       this.masterLimiter.connect(this.mediaStreamDest);
     }
 
-    this.insertEq3 = new Tone.EQ3({ low: 0, mid: 0, high: 0 }).connect(this.masterCompressor);
-    this.insertTremolo = new Tone.Tremolo({ frequency: 4, depth: 0.7, wet: 0 })
-      .start()
-      .connect(this.insertEq3);
-    this.insertPhaser = new Tone.Phaser({ frequency: 1.2, octaves: 3, baseFrequency: 350, wet: 0 }).connect(
-      this.insertTremolo
-    );
-    this.insertAutoWah = new Tone.AutoWah({ baseFrequency: 180, octaves: 4, sensitivity: -12, wet: 0 }).connect(
-      this.insertPhaser
-    );
-    this.insertCrusher = new Tone.BitCrusher(8).connect(this.insertAutoWah);
-    this.insertCrusher.wet.value = 0;
-    this.insertChorus = new Tone.Chorus({ frequency: 1.8, depth: 0.6, wet: 0 })
-      .start()
-      .connect(this.insertCrusher);
-    this.insertDistortion = new Tone.Distortion({ distortion: 0.5, oversample: '2x', wet: 0 }).connect(
-      this.insertChorus
-    );
-
-    this.masterGain = new Tone.Gain(this.masterVolume).connect(this.insertDistortion);
+    this.masterGain = new Tone.Gain(this.masterVolume).connect(this.masterLimiter);
+    this.insertChainConnected = false;
     this.fxRack = new FxRack();
     this.fxRack.output.connect(this.masterGain);
 
-    // Attach native Tone.Sampler HD Multi-Sample Engine directly into FxRack -> Limiter(-1)
+    // Attach audiophile native Web Audio HD Multi-Sample Engine directly into True-Bypass FxRack -> Limiter(-1)
     this.hdSamples.attach(this.fxRack.input);
 
     this.frankenSynth = new FrankenSynthEngine(this.pendingFrankenPatch ?? undefined);
@@ -1026,6 +1088,11 @@ export class AudioEngine {
 
     this.jamCompanion = new JamCompanion();
     this.jamCompanion.output.connect(this.masterGain);
+    this.jamCompanion.setRealTriggers({
+      onDrumHit: (kind, vel) => this.hdSamples.triggerRealDrum(kind, vel, 'lm2'),
+      onBassNote: (midi, durSec, vel) =>
+        this.hdSamples.triggerKeyNoteDuration('electric_bass_pick', midi, vel, durSec),
+    });
 
     this.applyActivePresetToGraph();
   }
