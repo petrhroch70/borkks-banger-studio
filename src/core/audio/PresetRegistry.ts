@@ -541,6 +541,7 @@ const BASE_MELODIC_PRESETS: readonly AudioPresetDefinition[] = [
  * inside `public/samples/sf/*.js` so ALL realistic instruments play genuine studio recordings offline!
  */
 const REAL_HD_UPGRADE_MAP: Readonly<Record<string, string>> = {
+  // Piana & Klávesy
   'grand-piano': 'acoustic_grand_piano',
   'voxel-felt-piano': 'acoustic_grand_piano',
   'haunted-music-box': 'music_box',
@@ -548,6 +549,12 @@ const REAL_HD_UPGRADE_MAP: Readonly<Record<string, string>> = {
   'rhodes-e-piano': 'electric_piano_1',
   'rock-organ': 'rock_organ',
   'gothic-pipe-organ': 'church_organ',
+  'salamander-concert-grand': 'acoustic_grand_piano',
+  'bright-rock-piano': 'bright_acoustic_piano',
+  'wurlitzer-crunch': 'electric_piano_2',
+  'funky-clavinet': 'clavinet',
+  'doom-sub-organ': 'church_organ',
+  // Kytary & Basy
   'heavy-power-chord': 'distortion_guitar',
   'drop-d-numetal-chug': 'distortion_guitar',
   'seattle-grunge-fuzz': 'overdriven_guitar',
@@ -555,41 +562,52 @@ const REAL_HD_UPGRADE_MAP: Readonly<Record<string, string>> = {
   'punk-overdrive-lead': 'overdriven_guitar',
   'galloping-metal-bass': 'electric_bass_pick',
   'gritty-grunge-bass': 'electric_bass_finger',
-  'boss-battle-lead': 'lead_2_sawtooth',
-  'snes-retro-brass': 'synth_brass_1',
-  '80s-saw-brass': 'synth_brass_1',
-  'warm-ambient-pad': 'pad_2_warm',
-  'haunted-choir-pad': 'choir_aahs',
-  'epic-boss-strings': 'string_ensemble_1',
-  'solo-cello': 'cello',
-  'cinematic-brass': 'brass_section',
-  'marimba-kalimba': 'marimba',
-  'salamander-concert-grand': 'acoustic_grand_piano',
-  'bright-rock-piano': 'bright_acoustic_piano',
-  'wurlitzer-crunch': 'electric_piano_2',
-  'funky-clavinet': 'clavinet',
+  'sub-808-bass': 'synth_bass_2',
+  'acid-reese-bass': 'synth_bass_1',
   'slap-numetal-bass': 'slap_bass_1',
   'thrash-palm-mute': 'electric_guitar_muted',
   'britpop-crunch-guitar': 'overdriven_guitar',
   'fretless-fusion-bass': 'fretless_bass',
-  'analog-warm-strings': 'string_ensemble_1',
+  // Synthy & Game OST (všechny přepojené na reálné studiové FluidR3_GM multisamply!)
+  'determination-square': 'lead_1_square',
+  'boss-battle-lead': 'lead_2_sawtooth',
+  'snes-retro-brass': 'synth_brass_1',
+  'moog-fat-lead': 'lead_8_bass__lead',
+  '80s-saw-brass': 'synth_brass_2',
+  'festival-supersaw': 'pad_3_polysynth',
+  'fm-bell-pluck': 'fx_3_crystal',
+  'cyberpunk-arp': 'lead_5_charang',
+  'warm-ambient-pad': 'pad_2_warm',
+  'dark-industrial-drone': 'fx_4_atmosphere',
+  'haunted-choir-pad': 'choir_aahs',
+  'glitch-metallic-lead': 'pad_6_metallic',
+  'analog-warm-strings': 'synth_strings_1',
+  'scifi-sweep-lead': 'fx_8_scifi',
+  'nes-pulse-arp': 'lead_1_square',
   'synthwave-bassline': 'synth_bass_1',
-  'orchestral-harp': 'orchestral_harp',
-  'solo-violin': 'violin',
-  'acoustic-steel-guitar': 'acoustic_guitar_steel',
-  'flute-lead': 'flute',
-  'french-horn-epic': 'french_horn',
-  'concert-trumpet': 'trumpet',
+  'hyperpop-lead': 'lead_3_calliope',
+  'chiptune-tri-sub': 'synth_bass_2',
+  'metal-choir-synth': 'synth_choir',
+  'vhs-lofi-keys': 'electric_piano_2',
+  'industrial-saw-lead': 'lead_7_fifths',
+  'dreamy-bell-pad': 'pad_7_halo',
+  // Orchestr & Akustika
+  'epic-boss-strings': 'string_ensemble_1',
+  'solo-cello': 'cello',
+  'cinematic-brass': 'brass_section',
+  'marimba-kalimba': 'marimba',
+  'concert-flute': 'flute',
+  'celtic-harp': 'orchestral_harp',
+  'orchestral-timpani': 'timpani',
   'pizzicato-strings': 'pizzicato_strings',
-  'church-choir': 'voice_oohs',
+  'acoustic-steel-pluck': 'acoustic_guitar_steel',
 };
 
 function upgradePresetsToRealHd(
   list: readonly AudioPresetDefinition[]
 ): AudioPresetDefinition[] {
   return list.map((preset) => {
-    const sfInstrument = REAL_HD_UPGRADE_MAP[preset.id];
-    if (!sfInstrument) return preset;
+    const sfInstrument = REAL_HD_UPGRADE_MAP[preset.id] ?? 'acoustic_grand_piano';
     return {
       ...preset,
       engine: 'hd-sample',

@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { DrumPadSpec, HdSampleConfig } from './types';
+import type { DrumPadSpec, HdSampleConfig, RealDrumKitFolder } from './types';
 
 /**
  * Maps any HD provider/instrument request to our locally bundled FluidR3_GM
@@ -68,33 +68,32 @@ export function base64DataUriToArrayBuffer(dataUri: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-const REAL_DRUM_FILES: Readonly<Record<DrumPadSpec['kind'] | 'sub808', string>> = {
-  kick: '/samples/drums/kick.ogg',
-  snare: '/samples/drums/snare.ogg',
-  hihatClosed: '/samples/drums/hihatClosed.ogg',
-  hihatOpen: '/samples/drums/hihatOpen.ogg',
-  tomLow: '/samples/drums/tomLow.ogg',
-  tomHigh: '/samples/drums/tomHigh.ogg',
-  crash: '/samples/drums/crash.ogg',
-  ride: '/samples/drums/ride.ogg',
-  sub808: '/samples/drums/sub808.ogg',
-};
+const DRUM_KINDS: ReadonlyArray<DrumPadSpec['kind'] | 'sub808'> = [
+  'kick',
+  'snare',
+  'hihatClosed',
+  'hihatOpen',
+  'tomLow',
+  'tomHigh',
+  'crash',
+  'ride',
+  'sub808',
+];
 
 /**
  * Pure core HD multi-sample & real studio drum engine built natively on Tone.Sampler + Tone.getContext().
  * - Zero third-party parser quirks and zero rawContext/standardized-audio-context mismatches!
- * - Decodes our 48 locally bundled FluidR3_GM real MP3 multi-samples directly into Tone.Sampler
+ * - Decodes all 118 locally bundled FluidR3_GM real MP3 multi-samples directly into Tone.Sampler
  *   routed through FxRack -> Glue Compressor -> Tone.Limiter(-1).
- * - Decodes our 10 locally bundled LM-2 + TR-808 studio drums into ToneAudioBuffers.
+ * - Decodes all 5 locally bundled real drum machine kits (LM-2, TR-808, Casio-RZ1, MFB-512, Roland CR-8000).
  */
 export class HdSampleEngine {
   private destination: Tone.ToneAudioNode | null = null;
   private cache = new Map<string, Tone.Sampler>();
   private loadingPromises = new Map<string, Promise<boolean>>();
   private readyIds = new Set<string>();
-  private drumBuffers = new Map<string, Tone.ToneAudioBuffer>();
-  private drumsLoading = false;
-  private drumsLoaded = false;
+  private drumKits = new Map<RealDrumKitFolder, Map<string, Tone.ToneAudioBuffer>>();
+  private drumKitLoading = new Set<RealDrumKitFolder>();
   private loadingId: string | null = null;
   private lastError: string | null = null;
   private activeId: string | null = null;
@@ -127,35 +126,53 @@ export class HdSampleEngine {
     return this.readyIds.has(cacheKey) && this.cache.has(cacheKey);
   }
 
-  /** Preload bundled real studio drum kit samples (LM-2 + TR-808) into ToneAudioBuffers. */
+  /** Preload default LM-2 studio kit + TR-808 sub808 on first audio unlock. */
   async loadRealDrums(): Promise<void> {
-    if (this.drumsLoaded || this.drumsLoading) return;
-    this.drumsLoading = true;
+    await Promise.all([this.loadRealDrumKit('lm2'), this.loadRealDrumKit('tr808')]);
+  }
+
+  /** Load any of the 5 locally bundled real drum machine kits into ToneAudioBuffers (~40 KB each). */
+  async loadRealDrumKit(kitFolder: RealDrumKitFolder): Promise<void> {
+    if (this.drumKits.has(kitFolder) || this.drumKitLoading.has(kitFolder)) return;
+    this.drumKitLoading.add(kitFolder);
     try {
       const ctx = Tone.getContext();
+      const map = new Map<string, Tone.ToneAudioBuffer>();
       await Promise.all(
-        Object.entries(REAL_DRUM_FILES).map(async ([kind, url]) => {
+        DRUM_KINDS.map(async (kind) => {
           try {
+            const url = `/samples/drums/${kitFolder}/${kind}.ogg`;
             const res = await fetch(url);
             if (!res.ok) return;
             const arr = await res.arrayBuffer();
             const decoded = await ctx.decodeAudioData(arr);
-            this.drumBuffers.set(kind, new Tone.ToneAudioBuffer(decoded));
+            map.set(kind, new Tone.ToneAudioBuffer(decoded));
           } catch {
-            // Keep graceful fallback to Tone drum bank for individual decode failure
+            // Skip any missing slot
           }
         })
       );
-      this.drumsLoaded = this.drumBuffers.size > 0;
+      if (map.size > 0) {
+        this.drumKits.set(kitFolder, map);
+      }
     } finally {
-      this.drumsLoading = false;
+      this.drumKitLoading.delete(kitFolder);
     }
   }
 
   /** Play a real bundled studio drum sample directly into FxRack -> Limiter(-1). */
-  triggerRealDrum(kind: DrumPadSpec['kind'] | 'sub808', velocity01 = 0.9): boolean {
+  triggerRealDrum(
+    kind: DrumPadSpec['kind'] | 'sub808',
+    velocity01 = 0.9,
+    kitFolder: RealDrumKitFolder = 'lm2'
+  ): boolean {
     if (!this.destination) return false;
-    const buf = this.drumBuffers.get(kind);
+    const preferredKit = this.drumKits.get(kitFolder);
+    // For the dedicated 808 pad on default LM-2 kit, use authentic TR-808 boom!
+    const buf =
+      kind === 'sub808' && kitFolder === 'lm2'
+        ? this.drumKits.get('tr808')?.get('sub808') ?? preferredKit?.get(kind)
+        : preferredKit?.get(kind) ?? this.drumKits.get('lm2')?.get(kind);
     if (!buf || !buf.loaded) return false;
 
     const gain = new Tone.Gain(Math.max(0.1, Math.min(1.25, velocity01 * 1.1))).connect(
@@ -315,15 +332,14 @@ export class HdSampleEngine {
       sampler.releaseAll();
       sampler.dispose();
     }
-    for (const buf of this.drumBuffers.values()) {
-      buf.dispose();
+    for (const kit of this.drumKits.values()) {
+      for (const buf of kit.values()) buf.dispose();
     }
     this.cache.clear();
     this.loadingPromises.clear();
     this.readyIds.clear();
-    this.drumBuffers.clear();
-    this.drumsLoaded = false;
-    this.drumsLoading = false;
+    this.drumKits.clear();
+    this.drumKitLoading.clear();
     this.loadingId = null;
     this.activeId = null;
     this.destination = null;

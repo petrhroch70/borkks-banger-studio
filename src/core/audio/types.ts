@@ -71,6 +71,8 @@ export interface DrumPadSpec {
   kind: 'kick' | 'snare' | 'hihatClosed' | 'hihatOpen' | 'tomLow' | 'tomHigh' | 'crash' | 'ride';
 }
 
+export type RealDrumKitFolder = 'lm2' | 'tr808' | 'rz1' | 'mfb512' | 'cr8000';
+
 export interface AudioPresetDefinition {
   id: string;
   name: string;
@@ -82,6 +84,7 @@ export interface AudioPresetDefinition {
   accentColor: string;
   isHdSample?: boolean;
   hdSampleConfig?: HdSampleConfig;
+  drumKitFolder?: RealDrumKitFolder;
   standardConfig?: StandardSynthConfig;
   fmConfig?: FmSynthConfig;
   drumPads?: DrumPadSpec[];

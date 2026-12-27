@@ -14,6 +14,7 @@ import type {
   FxModuleId,
   FxRackState,
   JamLoopDefinition,
+  RealDrumKitFolder,
   SoundFontMetadata,
 } from './types';
 
@@ -304,13 +305,14 @@ export class AudioEngine {
    */
   triggerDrumPadKind(
     kind: DrumPadSpec['kind'] | 'sub808',
-    velocity = 0.88
+    velocity = 0.88,
+    kitFolder: RealDrumKitFolder = 'lm2'
   ): void {
     if (!this.unlocked) return;
     this.ensureGraph();
     const vel = Math.max(0.1, Math.min(1, velocity));
-    // Prefer real bundled studio drum samples (LM-2 + TR-808) when decoded!
-    if (this.hdSamples.triggerRealDrum(kind, vel)) {
+    // Prefer real bundled studio drum samples (LM-2 / TR-808 / Casio-RZ1 / MFB-512 / CR-8000)!
+    if (this.hdSamples.triggerRealDrum(kind, vel, kitFolder)) {
       return;
     }
     if (!this.drumBank) return;
@@ -472,6 +474,8 @@ export class AudioEngine {
       this.applyActivePresetToGraph();
       if (next.engine === 'hd-sample' && next.hdSampleConfig) {
         void this.hdSamples.ensureLoaded(next.id, next.hdSampleConfig);
+      } else if (next.engine === 'drums' && next.drumKitFolder) {
+        void this.hdSamples.loadRealDrumKit(next.drumKitFolder);
       }
     }
     return this.activePreset;
@@ -914,6 +918,6 @@ export class AudioEngine {
     const fallbackPad: DrumPadSpec | undefined =
       exact ?? pads[((midiNote % pads.length) + pads.length) % Math.max(1, pads.length)];
     if (!fallbackPad) return;
-    this.triggerDrumPadKind(fallbackPad.kind, velocity);
+    this.triggerDrumPadKind(fallbackPad.kind, velocity, this.activePreset.drumKitFolder ?? 'lm2');
   }
 }

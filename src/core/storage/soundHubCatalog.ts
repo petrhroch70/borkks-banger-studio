@@ -44,7 +44,9 @@ export const SOUND_HUB_CATALOG: readonly SoundHubPackDefinition[] = [
         subtitleKey: 'soundhub.packPresets.snesOcarina',
         category: 'orchestra',
         tags: ['Game OST', 'Ambient'],
-        engine: 'standard',
+        engine: 'hd-sample',
+        isHdSample: true,
+        hdSampleConfig: { provider: 'soundfont', instrument: 'ocarina', volume: 116 },
         accentColor: '#38bdf8',
         standardConfig: {
           oscillatorType: 'sine',
@@ -59,7 +61,9 @@ export const SOUND_HUB_CATALOG: readonly SoundHubPackDefinition[] = [
         subtitleKey: 'soundhub.packPresets.snesBossOrgan',
         category: 'piano-keys',
         tags: ['Game OST', 'Metal'],
-        engine: 'fm',
+        engine: 'hd-sample',
+        isHdSample: true,
+        hdSampleConfig: { provider: 'soundfont', instrument: 'church_organ', volume: 116 },
         accentColor: '#f43f5e',
         fmConfig: {
           harmonicity: 3,
@@ -87,7 +91,9 @@ export const SOUND_HUB_CATALOG: readonly SoundHubPackDefinition[] = [
         subtitleKey: 'soundhub.packPresets.djentChug',
         category: 'guitar-bass',
         tags: ['Metal', 'Nu-Metal'],
-        engine: 'standard',
+        engine: 'hd-sample',
+        isHdSample: true,
+        hdSampleConfig: { provider: 'soundfont', instrument: 'distortion_guitar', volume: 118 },
         accentColor: '#ef4444',
         standardConfig: {
           oscillatorType: 'fatsawtooth',
@@ -104,7 +110,9 @@ export const SOUND_HUB_CATALOG: readonly SoundHubPackDefinition[] = [
         subtitleKey: 'soundhub.packPresets.thrashLead',
         category: 'guitar-bass',
         tags: ['Metal', 'Rock'],
-        engine: 'fm',
+        engine: 'hd-sample',
+        isHdSample: true,
+        hdSampleConfig: { provider: 'soundfont', instrument: 'guitar_harmonics', volume: 116 },
         accentColor: '#f97316',
         fmConfig: {
           harmonicity: 4.5,
@@ -132,7 +140,9 @@ export const SOUND_HUB_CATALOG: readonly SoundHubPackDefinition[] = [
         subtitleKey: 'soundhub.packPresets.crystalCave',
         category: 'pixel-synth',
         tags: ['Ambient', 'Game OST'],
-        engine: 'fm',
+        engine: 'hd-sample',
+        isHdSample: true,
+        hdSampleConfig: { provider: 'soundfont', instrument: 'fx_3_crystal', volume: 116 },
         accentColor: '#a855f7',
         fmConfig: {
           harmonicity: 6,
@@ -161,6 +171,8 @@ export const SOUND_HUB_CATALOG: readonly SoundHubPackDefinition[] = [
         category: 'drums',
         tags: ['Ambient', 'Grunge'],
         engine: 'drums',
+        isHdSample: true,
+        drumKitFolder: 'cr8000',
         accentColor: '#eab308',
         drumPads: [
           { note: 36, name: 'Dust Kick', shortLabel: 'KICK', kind: 'kick' },

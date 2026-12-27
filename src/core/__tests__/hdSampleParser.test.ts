@@ -8,11 +8,11 @@ import {
 } from '../audio/HdSampleEngine';
 import { STARTER_PRESETS } from '../audio/PresetRegistry';
 
-describe('Bundled HD Sample Bank & Parser (100% offline integrity)', () => {
-  it('parses every single bundled FluidR3_GM soundfont file into valid MP3 audio buffers', () => {
+describe('Bundled 100% Real HD Sample Bank & Parser (Zero Synthetic Melodic Presets)', () => {
+  it('parses all 118 bundled FluidR3_GM soundfont files into valid MP3 audio buffers', () => {
     const sfDir = path.resolve(process.cwd(), 'public/samples/sf');
     const files = fs.readdirSync(sfDir).filter((f) => f.endsWith('-mp3.js'));
-    expect(files.length).toBeGreaterThanOrEqual(48);
+    expect(files.length).toBeGreaterThanOrEqual(118);
 
     for (const file of files) {
       const text = fs.readFileSync(path.join(sfDir, file), 'utf8');
@@ -27,10 +27,15 @@ describe('Bundled HD Sample Bank & Parser (100% offline integrity)', () => {
     }
   });
 
-  it('verifies every HD preset in PresetRegistry points to an existing bundled local file', () => {
+  it('guarantees ZERO synthetic melodic presets remain and every HD preset has its bundled file', () => {
     const sfDir = path.resolve(process.cwd(), 'public/samples/sf');
+    const syntheticLeftovers = STARTER_PRESETS.filter(
+      (p) => p.engine === 'standard' || p.engine === 'fm'
+    );
+    expect(syntheticLeftovers).toHaveLength(0);
+
     const hdPresets = STARTER_PRESETS.filter((p) => p.engine === 'hd-sample' && p.hdSampleConfig);
-    expect(hdPresets.length).toBeGreaterThanOrEqual(75);
+    expect(hdPresets.length).toBeGreaterThanOrEqual(170);
 
     for (const p of hdPresets) {
       const localName = resolveLocalSoundfontInstrument(p.hdSampleConfig!);
@@ -39,23 +44,16 @@ describe('Bundled HD Sample Bank & Parser (100% offline integrity)', () => {
     }
   });
 
-  it('verifies all real studio drum samples exist in public/samples/drums', () => {
+  it('verifies all 5 real bundled studio drum kits exist in public/samples/drums/<kit>', () => {
     const drumDir = path.resolve(process.cwd(), 'public/samples/drums');
-    const required = [
-      'kick.ogg',
-      'snare.ogg',
-      'hihatClosed.ogg',
-      'hihatOpen.ogg',
-      'tomLow.ogg',
-      'tomHigh.ogg',
-      'crash.ogg',
-      'ride.ogg',
-      'sub808.ogg',
-    ];
-    for (const file of required) {
-      const p = path.join(drumDir, file);
-      expect(fs.existsSync(p), `Missing drum sample ${file}`).toBe(true);
-      expect(fs.statSync(p).size).toBeGreaterThan(500);
+    const kits = ['lm2', 'tr808', 'rz1', 'mfb512', 'cr8000'];
+    const coreHits = ['kick.ogg', 'snare.ogg', 'hihatClosed.ogg', 'hihatOpen.ogg'];
+    for (const kit of kits) {
+      for (const hit of coreHits) {
+        const p = path.join(drumDir, kit, hit);
+        expect(fs.existsSync(p), `Missing real drum sample ${kit}/${hit}`).toBe(true);
+        expect(fs.statSync(p).size).toBeGreaterThan(500);
+      }
     }
   });
 });

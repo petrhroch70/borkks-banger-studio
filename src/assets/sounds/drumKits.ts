@@ -45,6 +45,8 @@ export const SEVEN_DRUM_KITS: readonly AudioPresetDefinition[] = [
     category: 'drums',
     tags: ['Metal', 'Rock', 'Punk'],
     engine: 'drums',
+    isHdSample: true,
+    drumKitFolder: 'lm2',
     accentColor: '#ef4444',
     drumPads: CLASSIC_METAL_KIT_PADS,
   },
@@ -55,6 +57,8 @@ export const SEVEN_DRUM_KITS: readonly AudioPresetDefinition[] = [
     category: 'drums',
     tags: ['Nu-Metal', 'Metal'],
     engine: 'drums',
+    isHdSample: true,
+    drumKitFolder: 'mfb512',
     accentColor: '#f97316',
     drumPads: make16PadKit([
       'SUB KCK', 'IND KCK', 'CLANG', 'SNARE', 'METAL HH', 'OPEN HH', 'LOW TOM', 'MID TOM',
@@ -68,6 +72,8 @@ export const SEVEN_DRUM_KITS: readonly AudioPresetDefinition[] = [
     category: 'drums',
     tags: ['Grunge', 'Rock'],
     engine: 'drums',
+    isHdSample: true,
+    drumKitFolder: 'lm2',
     accentColor: '#d97706',
     drumPads: make16PadKit([
       'ROOM KCK', 'KICK 2', 'FAT SNR', 'RIMSHOT', 'HAT CL', 'HAT OP', 'FLR TOM', 'RCK TOM',
@@ -81,6 +87,8 @@ export const SEVEN_DRUM_KITS: readonly AudioPresetDefinition[] = [
     category: 'drums',
     tags: ['Punk', 'Rock'],
     engine: 'drums',
+    isHdSample: true,
+    drumKitFolder: 'rz1',
     accentColor: '#ec4899',
     drumPads: make16PadKit([
       'PUNK KCK', 'DBL KCK', 'CRACK', 'RIM', 'FAST HH', 'TRASH HH', 'TOM 1', 'TOM 2',
@@ -94,6 +102,8 @@ export const SEVEN_DRUM_KITS: readonly AudioPresetDefinition[] = [
     category: 'drums',
     tags: ['Game OST', 'Punk'],
     engine: 'drums',
+    isHdSample: true,
+    drumKitFolder: 'rz1',
     accentColor: '#facc15',
     drumPads: make16PadKit([
       '8B KICK', 'LO KICK', 'NOISE SN', 'BLIP', 'TICK', 'PSSSH', 'LO BLIP', 'HI BLIP',
@@ -107,6 +117,8 @@ export const SEVEN_DRUM_KITS: readonly AudioPresetDefinition[] = [
     category: 'drums',
     tags: ['Game OST', 'Nu-Metal'],
     engine: 'drums',
+    isHdSample: true,
+    drumKitFolder: 'tr808',
     accentColor: '#22d3ee',
     drumPads: make16PadKit([
       '808 BOOM', 'PUNCH K', 'TRAP SNR', 'CLAP', 'ROLL HH', 'OPEN HH', '808 TOM', 'PERC HI',
@@ -120,6 +132,8 @@ export const SEVEN_DRUM_KITS: readonly AudioPresetDefinition[] = [
     category: 'drums',
     tags: ['Ambient', 'Grunge'],
     engine: 'drums',
+    isHdSample: true,
+    drumKitFolder: 'cr8000',
     accentColor: '#a78bfa',
     drumPads: make16PadKit([
       'DUST KCK', 'SOFT KCK', 'VINYL SN', 'RIM LO', 'BRUSH CL', 'BRUSH OP', 'WARM LO', 'WARM HI',
