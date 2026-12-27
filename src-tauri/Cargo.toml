@@ -1,6 +1,6 @@
 [package]
 name = "borkks-banger-studio"
-version = "1.0.0"
+version = "1.1.0"
 description = "BORKK'S BANGER STUDIO — Hybrid Desktop & Web Music Studio"
 authors = ["Borkk"]
 edition = "2021"

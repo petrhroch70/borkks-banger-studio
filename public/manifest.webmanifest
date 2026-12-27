@@ -1,7 +1,7 @@
 {
   "name": "BORKK'S BANGER STUDIO",
   "short_name": "BBS",
-  "description": "Modern hybrid music studio: 60+ sounds, Frankensound synth lab, 45 songs Learn mode, 16-track Clip Launcher & Banger Reels.",
+  "description": "Modern hybrid music studio: 186+ real HD instruments, Music Duolingo with fingerings, Frankensound synth lab, 16-track Studio & Banger Reels.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "landscape-primary",
@@ -9,10 +9,22 @@
   "theme_color": "#090b10",
   "icons": [
     {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "/bbs-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

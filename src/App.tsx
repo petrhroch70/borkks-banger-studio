@@ -58,6 +58,21 @@ export function App() {
       if (sharedPatch) {
         loadFrankenPatch(sharedPatch, true);
         setActiveSection('frankensound');
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      const challengeSong = params.get('song');
+      if (challengeSong) {
+        const beat = Math.max(0, Math.min(100, Number(params.get('beat') ?? '80') || 80));
+        try {
+          window.sessionStorage.setItem(
+            'bbs-learn-challenge',
+            JSON.stringify({ songId: challengeSong, beat })
+          );
+        } catch {
+          // ignore storage errors
+        }
+        setActiveSection('learn');
       }
     });
   }, [initRuntime, loadFrankenPatch, setActiveSection]);

@@ -1,6 +1,6 @@
 import { createZipBlob, type ZipEntryInput } from '../storage/zipWriter';
 import type { StudioProject } from './StudioEngine';
-import { exportStudioProjectToWav } from './wavExporter';
+import { exportStudioProjectToWav, type OfflineSampleProvider } from './wavExporter';
 
 function sanitizeFileSlug(name: string): string {
   return name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'Track';
@@ -12,12 +12,13 @@ function sanitizeFileSlug(name: string): string {
  */
 export async function exportStudioStemsZip(
   project: StudioProject,
-  repeats = 2
+  repeats = 2,
+  sampleProvider?: OfflineSampleProvider
 ): Promise<Blob> {
   const entries: ZipEntryInput[] = [];
 
   // 1. Render Master Mix
-  const masterWav = await exportStudioProjectToWav(project, repeats);
+  const masterWav = await exportStudioProjectToWav(project, repeats, sampleProvider);
   entries.push({
     name: '00_MasterMix.wav',
     data: new Uint8Array(await masterWav.arrayBuffer()),
@@ -38,7 +39,7 @@ export async function exportStudioStemsZip(
       })),
     };
 
-    const stemBlob = await exportStudioProjectToWav(soloProject, repeats);
+    const stemBlob = await exportStudioProjectToWav(soloProject, repeats, sampleProvider);
     const num = String(track.index + 1).padStart(2, '0');
     const shortName = track.nameKey.split('.').pop() ?? `Track${num}`;
     entries.push({

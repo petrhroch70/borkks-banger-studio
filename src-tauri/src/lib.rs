@@ -4,6 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::DialogExt;
 use vst_bridge::host::{
     vst_add_custom_folder, vst_get_slots, vst_load_plugin, vst_scan_plugins, vst_set_parameter,
     vst_unload_plugin, VstHostState,
@@ -36,7 +37,7 @@ fn get_runtime_info() -> serde_json::Value {
     serde_json::json!({
         "platform": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
-        "version": "1.0.0",
+        "version": "1.1.0",
         "vstBridgeAvailable": true
     })
 }
@@ -108,11 +109,6 @@ fn bbs_save_binary_file(
     default_name: String,
     bytes: Vec<u8>,
 ) -> Result<Option<String>, String> {
-    let base = app
-        .path()
-        .download_dir()
-        .or_else(|_| app.path().app_data_dir())
-        .map_err(|e| format!("Unable to resolve export directory: {e}"))?;
     let safe_name: String = default_name
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
@@ -123,9 +119,24 @@ fn bbs_save_binary_file(
     } else {
         safe_name
     };
-    let target = base.join(file_name);
-    fs::write(&target, bytes).map_err(|e| format!("Binary export write failed: {e}"))?;
-    Ok(Some(target.to_string_lossy().to_string()))
+
+    // Show native Windows Save File dialog via tauri-plugin-dialog
+    let chosen = app
+        .dialog()
+        .file()
+        .set_file_name(&file_name)
+        .blocking_save_file();
+
+    match chosen {
+        Some(file_path) => {
+            let target = file_path
+                .into_path()
+                .map_err(|e| format!("Invalid save path: {e}"))?;
+            fs::write(&target, bytes).map_err(|e| format!("Binary export write failed: {e}"))?;
+            Ok(Some(target.to_string_lossy().to_string()))
+        }
+        None => Ok(None),
+    }
 }
 
 #[tauri::command]

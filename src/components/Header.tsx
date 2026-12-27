@@ -16,18 +16,27 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WEB_APP_URL, WINDOWS_EXE_DOWNLOAD_URL } from '../core/config/distribution';
 import { isTauriEnv, openExternalUrl } from '../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore, type AppSectionId } from '../store/useStudioStore';
-import { BangerReelModal } from './BangerReelModal';
-import { ContextualHelpModal } from './ContextualHelpModal';
 import { HelpTooltip } from './HelpTooltip';
-import { LatencyCalibrationModal } from './LatencyCalibrationModal';
-import { SettingsModal } from './SettingsModal';
 import { SpectrumVisualizer } from './SpectrumVisualizer';
+
+const BangerReelModal = lazy(() =>
+  import('./BangerReelModal').then((m) => ({ default: m.BangerReelModal }))
+);
+const ContextualHelpModal = lazy(() =>
+  import('./ContextualHelpModal').then((m) => ({ default: m.ContextualHelpModal }))
+);
+const LatencyCalibrationModal = lazy(() =>
+  import('./LatencyCalibrationModal').then((m) => ({ default: m.LatencyCalibrationModal }))
+);
+const SettingsModal = lazy(() =>
+  import('./SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
 
 const NAV_ITEMS: ReadonlyArray<{
   id: AppSectionId;
@@ -259,14 +268,24 @@ export function Header() {
         </div>
       </div>
       </header>
-      <BangerReelModal open={reelModalOpen} onClose={() => setReelModalOpen(false)} />
-      <LatencyCalibrationModal open={calibModalOpen} onClose={() => setCalibModalOpen(false)} />
-      <ContextualHelpModal open={helpModalOpen} onClose={() => setHelpModalOpen(false)} />
-      <SettingsModal
-        open={settingsModalOpen}
-        onClose={() => setSettingsModalOpen(false)}
-        onOpenCalibration={() => setCalibModalOpen(true)}
-      />
+      <Suspense fallback={null}>
+        {reelModalOpen && (
+          <BangerReelModal open={reelModalOpen} onClose={() => setReelModalOpen(false)} />
+        )}
+        {calibModalOpen && (
+          <LatencyCalibrationModal open={calibModalOpen} onClose={() => setCalibModalOpen(false)} />
+        )}
+        {helpModalOpen && (
+          <ContextualHelpModal open={helpModalOpen} onClose={() => setHelpModalOpen(false)} />
+        )}
+        {settingsModalOpen && (
+          <SettingsModal
+            open={settingsModalOpen}
+            onClose={() => setSettingsModalOpen(false)}
+            onOpenCalibration={() => setCalibModalOpen(true)}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

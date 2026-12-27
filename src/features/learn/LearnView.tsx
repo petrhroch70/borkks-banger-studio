@@ -25,7 +25,7 @@ import {
   Turtle,
   Upload,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { STARTER_LEARN_SONGS } from '../../assets/songs/songLibrary';
 import type { LearnSong, SongChapterId } from '../../assets/songs/types';
@@ -46,7 +46,9 @@ import {
   type LearnHandMode,
 } from './FallingNotesCanvas';
 import { MidiAcademyPanel } from './MidiAcademyPanel';
-import { VexFlowStaff } from './VexFlowStaff';
+const VexFlowStaff = lazy(() =>
+  import('./VexFlowStaff').then((m) => ({ default: m.VexFlowStaff }))
+);
 
 type LearnSubTab = 'path' | 'songs' | 'academy';
 type LessonStepMode = 'listen' | 'practice' | 'challenge';
@@ -117,6 +119,26 @@ export function LearnView() {
   const [measureBeat, setMeasureBeat] = useState(0);
   const [resetToken, setResetToken] = useState(0);
   const [lastResult, setLastResult] = useState<LearnSessionResult | null>(null);
+  const [friendChallengeBeat, setFriendChallengeBeat] = useState<number | null>(null);
+  const [challengeCopied, setChallengeCopied] = useState(false);
+
+  // Auto-open viral "?song=...&beat=..." friend challenge links
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem('bbs-learn-challenge');
+      if (!raw) return;
+      window.sessionStorage.removeItem('bbs-learn-challenge');
+      const parsed = JSON.parse(raw) as { songId?: string; beat?: number };
+      if (parsed.songId && STARTER_LEARN_SONGS.some((s) => s.id === parsed.songId)) {
+        setSelectedSongId(parsed.songId);
+        setLessonStep('challenge');
+        setStageOpen(true);
+        setFriendChallengeBeat(typeof parsed.beat === 'number' ? parsed.beat : 80);
+      }
+    } catch {
+      // ignore malformed challenge payload
+    }
+  }, []);
 
   // Library search & MIDI import
   const [searchQuery, setSearchQuery] = useState('');
@@ -565,9 +587,24 @@ export function LearnView() {
           </div>
         </div>
 
-        {/* Optional VexFlow Staff */}
+        {friendChallengeBeat !== null && (
+          <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200">
+            <span className="inline-flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-amber-300" />
+              {t('learn.challengeBanner', { beat: friendChallengeBeat })}
+            </span>
+          </div>
+        )}
+
+        {/* Optional VexFlow Staff (lazy-loaded 1.4 MB bundle only when toggled ON) */}
         {showVexFlow && (
-          <VexFlowStaff notes={activeSong.notes} currentBeat={measureBeat} />
+          <Suspense
+            fallback={
+              <div className="h-24 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/60" />
+            }
+          >
+            <VexFlowStaff notes={activeSong.notes} currentBeat={measureBeat} />
+          </Suspense>
         )}
 
         {/* FULL-WIDTH 60 FPS FALLING NOTES & FINGER-NUMBER STAGE */}
@@ -699,6 +736,22 @@ export function LearnView() {
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>{t('learn.shareScorePng')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `https://bss.berthroch.cz/?song=${encodeURIComponent(activeSong.id)}&beat=${lastResult.accuracyPercent}`;
+                      void navigator.clipboard?.writeText(url);
+                      setChallengeCopied(true);
+                      window.setTimeout(() => setChallengeCopied(false), 2500);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
+                  >
+                    <Trophy className="h-3.5 w-3.5" />
+                    <span>
+                      {challengeCopied ? t('learn.challengeCopied') : t('learn.challengeFriend')}
+                    </span>
                   </button>
                 </div>
               </div>

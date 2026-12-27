@@ -295,7 +295,7 @@ export class StudioEngine {
 
   getState(): StudioEngineState {
     return {
-      project: structuredClone(this.project),
+      project: this.project,
       isPlaying: this.isPlaying,
       isRecording: this.isRecording,
       countInBeat: this.countInBeat,

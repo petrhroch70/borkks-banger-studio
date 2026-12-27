@@ -51,21 +51,32 @@ export function encodeAudioBufferToWav(buffer: AudioBuffer): Blob {
   return new Blob([arrayBuffer], { type: 'audio/wav' });
 }
 
+export interface OfflineSampleProvider {
+  getNoteBuffer: (
+    instrumentId: string,
+    midiNote: number
+  ) => { buffer: AudioBuffer; playbackRate: number; gainScale: number; releaseSec: number } | null;
+  getDrumBuffer: (instrumentId: string, midiNote: number) => AudioBuffer | null;
+}
+
 /**
  * Offline renders active clips of a StudioProject into a clean AudioBuffer
- * routed through a -1 dBFS hard limiter (shared by WAV and MP3 exporters).
+ * routed through a -1 dBFS hard limiter (shared by WAV, MP3, and Stems exporters).
+ * Uses genuine decoded HD multi-samples & real studio drums whenever available!
  */
 export async function renderStudioProjectToAudioBuffer(
   project: StudioProject,
-  repeats = 2
+  repeats = 2,
+  sampleProvider?: OfflineSampleProvider
 ): Promise<AudioBuffer> {
   const stepSec = 60 / Math.max(60, project.bpm) / 4;
   const totalSteps = project.loopBars * 16;
-  const durationSec = Math.max(2, totalSteps * stepSec * repeats + 0.8);
+  const durationSec = Math.max(2, totalSteps * stepSec * repeats + 0.9);
 
-  const rendered = await Tone.Offline(() => {
+  const rendered = await Tone.Offline((offlineCtx) => {
     const limiter = new Tone.Limiter(-1).toDestination();
     const anySolo = project.tracks.some((tr) => tr.solo);
+    const rawCtx = offlineCtx.rawContext;
 
     for (const track of project.tracks) {
       if (track.muted || (anySolo && !track.solo)) continue;
@@ -73,53 +84,90 @@ export async function renderStudioProjectToAudioBuffer(
       const clip = track.clips[track.activeClipIndex];
       if (!clip || clip.notes.length === 0) continue;
 
-      const trackGain = new Tone.Gain(track.volume * 0.7).connect(limiter);
+      const trackGain = new Tone.Gain(track.volume * 0.95).connect(limiter);
       const isDrumTrack = track.index === 0 || track.instrumentId.includes('kit');
 
       if (isDrumTrack) {
-        const kick = new Tone.MembraneSynth({ volume: -4 }).connect(trackGain);
-        const snare = new Tone.NoiseSynth({
-          envelope: { attack: 0.004, decay: 0.14, sustain: 0, release: 0.05 },
-          volume: -10,
-        }).connect(trackGain);
-        const hatFilter = new Tone.Filter({ type: 'highpass', frequency: 7500 }).connect(trackGain);
-        const hat = new Tone.NoiseSynth({
-          noise: { type: 'white' },
-          envelope: { attack: 0.003, decay: 0.045, sustain: 0, release: 0.02 },
-          volume: -14,
-        }).connect(hatFilter);
+        let fallbackKick: Tone.MembraneSynth | null = null;
+        let fallbackSnare: Tone.NoiseSynth | null = null;
+        let fallbackHat: Tone.NoiseSynth | null = null;
 
         for (let rep = 0; rep < repeats; rep += 1) {
           const baseSec = rep * totalSteps * stepSec;
           for (const n of clip.notes) {
             const t = baseSec + (n.startStep % totalSteps) * stepSec;
-            if (n.midi <= 36) kick.triggerAttackRelease('C1', '8n', t, n.velocity);
-            else if (n.midi <= 40) snare.triggerAttackRelease('16n', t, n.velocity);
-            else hat.triggerAttackRelease('32n', t, n.velocity * 0.7);
+            const realBuf = sampleProvider?.getDrumBuffer(track.instrumentId, n.midi);
+            if (realBuf) {
+              const src = rawCtx.createBufferSource();
+              src.buffer = realBuf;
+              const g = rawCtx.createGain();
+              g.gain.setValueAtTime(Math.max(0.15, Math.min(1.5, n.velocity * 1.25)), t);
+              src.connect(g);
+              g.connect(trackGain.input as unknown as AudioNode);
+              src.start(t);
+            } else {
+              if (!fallbackKick) {
+                fallbackKick = new Tone.MembraneSynth({ volume: -4 }).connect(trackGain);
+                fallbackSnare = new Tone.NoiseSynth({
+                  envelope: { attack: 0.004, decay: 0.14, sustain: 0, release: 0.05 },
+                  volume: -10,
+                }).connect(trackGain);
+                const hatFilter = new Tone.Filter({ type: 'highpass', frequency: 7500 }).connect(trackGain);
+                fallbackHat = new Tone.NoiseSynth({
+                  noise: { type: 'white' },
+                  envelope: { attack: 0.003, decay: 0.045, sustain: 0, release: 0.02 },
+                  volume: -14,
+                }).connect(hatFilter);
+              }
+              if (n.midi <= 36) fallbackKick.triggerAttackRelease('C1', '8n', t, n.velocity);
+              else if (n.midi <= 40) fallbackSnare!.triggerAttackRelease('16n', t, n.velocity);
+              else fallbackHat!.triggerAttackRelease('32n', t, n.velocity * 0.7);
+            }
           }
         }
       } else {
-        const oscType =
-          track.index === 1
-            ? 'sawtooth'
-            : track.index === 2
-              ? 'triangle'
-              : track.index === 3
-                ? 'fatsawtooth'
-                : 'square';
-        const synth = new Tone.PolySynth(Tone.Synth, {
-          oscillator: { type: oscType } as never,
-          envelope: { attack: 0.008, decay: 0.25, sustain: 0.45, release: 0.25 },
-          volume: -10,
-        }).connect(trackGain);
+        let fallbackSynth: Tone.PolySynth<Tone.Synth> | null = null;
 
         for (let rep = 0; rep < repeats; rep += 1) {
           const baseSec = rep * totalSteps * stepSec;
           for (const n of clip.notes) {
             const t = baseSec + (n.startStep % totalSteps) * stepSec;
             const dur = Math.max(0.06, n.durationSteps * stepSec);
-            const freq = Tone.Frequency(n.midi, 'midi').toFrequency();
-            synth.triggerAttackRelease(freq, dur, t, n.velocity);
+            const hdNote = sampleProvider?.getNoteBuffer(track.instrumentId, n.midi);
+
+            if (hdNote) {
+              const src = rawCtx.createBufferSource();
+              src.buffer = hdNote.buffer;
+              src.playbackRate.setValueAtTime(hdNote.playbackRate, t);
+              const g = rawCtx.createGain();
+              const peak = Math.pow(Math.max(0.08, Math.min(1, n.velocity)), 0.85) * hdNote.gainScale;
+              g.gain.setValueAtTime(0, t);
+              g.gain.linearRampToValueAtTime(peak, t + 0.006);
+              g.gain.setValueAtTime(peak, t + dur);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + dur + hdNote.releaseSec);
+              src.connect(g);
+              g.connect(trackGain.input as unknown as AudioNode);
+              src.start(t);
+              src.stop(t + dur + hdNote.releaseSec + 0.04);
+            } else {
+              if (!fallbackSynth) {
+                const oscType: Tone.ToneOscillatorType =
+                  track.index === 1
+                    ? 'sawtooth'
+                    : track.index === 2
+                      ? 'triangle'
+                      : track.index === 3
+                        ? 'sawtooth'
+                        : 'square';
+                fallbackSynth = new Tone.PolySynth(Tone.Synth, {
+                  oscillator: { type: oscType },
+                  envelope: { attack: 0.008, decay: 0.25, sustain: 0.45, release: 0.25 },
+                  volume: -10,
+                }).connect(trackGain);
+              }
+              const freq = Tone.Frequency(n.midi, 'midi').toFrequency();
+              fallbackSynth.triggerAttackRelease(freq, dur, t, n.velocity);
+            }
           }
         }
       }
@@ -139,8 +187,9 @@ export async function renderStudioProjectToAudioBuffer(
  */
 export async function exportStudioProjectToWav(
   project: StudioProject,
-  repeats = 2
+  repeats = 2,
+  sampleProvider?: OfflineSampleProvider
 ): Promise<Blob> {
-  const audioBuf = await renderStudioProjectToAudioBuffer(project, repeats);
+  const audioBuf = await renderStudioProjectToAudioBuffer(project, repeats, sampleProvider);
   return encodeAudioBufferToWav(audioBuf);
 }

@@ -1,6 +1,6 @@
 import { Mp3Encoder } from '@breezystack/lamejs';
 import type { StudioProject } from './StudioEngine';
-import { renderStudioProjectToAudioBuffer } from './wavExporter';
+import { renderStudioProjectToAudioBuffer, type OfflineSampleProvider } from './wavExporter';
 
 function floatToInt16(input: Float32Array): Int16Array {
   const out = new Int16Array(input.length);
@@ -47,8 +47,9 @@ export function encodeAudioBufferToMp3(buffer: AudioBuffer, kbps = 192): Blob {
 /** Offline renders a StudioProject and encodes it directly into a standard 192 kbps MP3 Blob. */
 export async function exportStudioProjectToMp3(
   project: StudioProject,
-  repeats = 2
+  repeats = 2,
+  sampleProvider?: OfflineSampleProvider
 ): Promise<Blob> {
-  const buffer = await renderStudioProjectToAudioBuffer(project, repeats);
+  const buffer = await renderStudioProjectToAudioBuffer(project, repeats, sampleProvider);
   return encodeAudioBufferToMp3(buffer, 192);
 }

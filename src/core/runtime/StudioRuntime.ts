@@ -362,25 +362,25 @@ export class StudioRuntime {
       loadedSoundFonts: this.audio.soundFonts.getLoadedSoundFonts(),
       playVoiceMode: this.audio.getPlayVoiceMode(),
       activeSf2Name: this.audio.getActiveSf2Name(),
-      activeFrankenPatch: structuredClone(this.activeFrankenPatch),
-      userFrankenPatches: structuredClone(this.userFrankenPatches),
+      activeFrankenPatch: this.activeFrankenPatch,
+      userFrankenPatches: this.userFrankenPatches,
       canUndoFranken: this.frankenHistory.canUndo(),
       canRedoFranken: this.frankenHistory.canRedo(),
       launchpadFadersActive: this.launchpadFadersActive,
       importedSongs: this.importedSongs,
-      songRecords: { ...this.songRecords },
-      gamification: structuredClone(this.gamification),
+      songRecords: this.songRecords,
+      gamification: this.gamification,
       micSampler: this.micSampler.getState(),
       micChromaticActive: this.micChromaticActive,
       studio: this.studioEngine.getState(),
-      savedStudioProjects: structuredClone(this.savedStudioProjects),
-      installedPackIds: [...this.installedPackIds],
+      savedStudioProjects: this.savedStudioProjects,
+      installedPackIds: this.installedPackIds,
       autosaveAvailable: this.autosaveDraft !== null,
-      scannedPlugins: [...this.scannedPlugins],
+      scannedPlugins: this.scannedPlugins,
       pluginScanDirs: this.pluginHost.getCapabilities().scanDirectories,
-      activeInsertPlugins: structuredClone(this.activeInsertPlugins),
+      activeInsertPlugins: this.activeInsertPlugins,
       license: this.featureGate.getSnapshot(),
-      settings: structuredClone(this.settings),
+      settings: this.settings,
       audioOutputSelectionSupported: this.audio.isAudioOutputSelectionSupported(),
     };
   }
@@ -964,12 +964,18 @@ export class StudioRuntime {
 
   async exportStudioWav(repeats = 2): Promise<Blob> {
     const project = this.studioEngine.getState().project;
-    return exportStudioProjectToWav(project, repeats);
+    const sampleProvider = await this.audio.prepareOfflineSampleProvider(
+      project.tracks.map((tr) => tr.instrumentId)
+    );
+    return exportStudioProjectToWav(project, repeats, sampleProvider);
   }
 
   async exportStudioMp3(repeats = 2): Promise<Blob> {
     const project = this.studioEngine.getState().project;
-    return exportStudioProjectToMp3(project, repeats);
+    const sampleProvider = await this.audio.prepareOfflineSampleProvider(
+      project.tracks.map((tr) => tr.instrumentId)
+    );
+    return exportStudioProjectToMp3(project, repeats, sampleProvider);
   }
 
   exportStudioMidi(repeats = 2): Blob {
@@ -1042,7 +1048,10 @@ export class StudioRuntime {
 
   async exportStudioStemsZip(repeats = 2): Promise<Blob> {
     const project = this.studioEngine.getState().project;
-    return exportStudioStemsZip(project, repeats);
+    const sampleProvider = await this.audio.prepareOfflineSampleProvider(
+      project.tracks.map((tr) => tr.instrumentId)
+    );
+    return exportStudioStemsZip(project, repeats, sampleProvider);
   }
 
   setStudioTrackCount(count: 8 | 16): void {

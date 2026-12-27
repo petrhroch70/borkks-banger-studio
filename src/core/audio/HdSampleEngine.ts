@@ -225,6 +225,29 @@ export class HdSampleEngine {
     return this.readyIds.has(cacheKey) && this.banks.has(cacheKey);
   }
 
+  /** Expose decoded multi-sample bank for 1:1 realistic offline WAV/MP3/Stems rendering. */
+  getDecodedBank(cacheKey: string): {
+    buffers: Map<number, AudioBuffer>;
+    midiKeys: number[];
+    isPiano: boolean;
+    isLongDecay: boolean;
+    gainScale: number;
+  } | null {
+    return this.banks.get(cacheKey) ?? null;
+  }
+
+  /** Expose decoded real studio drum buffer for 1:1 realistic offline rendering. */
+  getRealDrumBuffer(
+    kind: DrumPadSpec['kind'] | 'sub808',
+    kitFolder: RealDrumKitFolder = 'lm2'
+  ): AudioBuffer | null {
+    const preferred = this.drumKits.get(kitFolder);
+    if (kind === 'sub808' && kitFolder === 'lm2') {
+      return this.drumKits.get('tr808')?.get('sub808') ?? preferred?.get(kind) ?? null;
+    }
+    return preferred?.get(kind) ?? this.drumKits.get('lm2')?.get(kind) ?? null;
+  }
+
   private getToneContext() {
     return Tone.getContext();
   }

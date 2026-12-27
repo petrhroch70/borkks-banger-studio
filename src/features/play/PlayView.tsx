@@ -17,12 +17,15 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ONE_SHOT_FX_BANK } from '../../assets/sounds/oneShotFx';
 import { HelpTooltip } from '../../components/HelpTooltip';
 import { RotaryKnob } from '../../components/RotaryKnob';
+import { JamRecorder } from '../../core/audio/JamRecorder';
 import { detectChordName, isNoteInScale, SCALES } from '../../core/audio/musicTheory';
+import { getStudioRuntime } from '../../core/runtime/StudioRuntime';
+import { saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
 import type { FxModuleId, PresetCategory, PresetGenreTag } from '../../core/audio/types';
 import type { DrumPadKind } from '../../core/runtime/drumPadDefaults';
 import type { OneFingerChordMode } from '../../core/runtime/StudioRuntime';
@@ -143,6 +146,28 @@ export function PlayView() {
   const activePreset = presets.find((p) => p.id === snap.activePresetId) ?? presets[0]!;
   const activeNotesSet = useMemo(() => new Set(snap.activeNotes), [snap.activeNotes]);
   const detectedChord = useMemo(() => detectChordName(snap.activeNotes), [snap.activeNotes]);
+
+  const jamRecorderRef = useRef<JamRecorder | null>(null);
+  const [jamRecording, setJamRecording] = useState(false);
+
+  const handleToggleJamRecord = async () => {
+    if (!jamRecorderRef.current) {
+      jamRecorderRef.current = new JamRecorder();
+    }
+    if (jamRecording) {
+      const blob = await jamRecorderRef.current.stop();
+      setJamRecording(false);
+      if (blob) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
+        await saveBinaryFile(`bbs-jam-${stamp}.webm`, blob);
+      }
+      return;
+    }
+    const runtime = getStudioRuntime();
+    await runtime.unlockAudio();
+    const ok = jamRecorderRef.current.start(runtime.getMasterAudioStream());
+    if (ok) setJamRecording(true);
+  };
 
   // Flash corresponding on-screen drum pad whenever a physical MIDI pad triggers it
   useEffect(() => {
@@ -435,6 +460,18 @@ export function PlayView() {
               </span>
               <button
                 type="button"
+                onClick={() => void handleToggleJamRecord()}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-black uppercase tracking-wide transition ${
+                  jamRecording
+                    ? 'animate-pulse border-rose-400 bg-rose-500/20 text-rose-200'
+                    : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-rose-400/60 hover:text-rose-200'
+                }`}
+              >
+                <span className={`h-2 w-2 rounded-full ${jamRecording ? 'bg-rose-400' : 'bg-rose-500/80'}`} />
+                <span>{jamRecording ? t('play.jamRecStop') : t('play.jamRec')}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => void toggleJam()}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase tracking-wide transition ${
                   snap.jamPlaying ? 'bg-rose-500 text-white hover:bg-rose-400' : theme.buttonClass
@@ -682,8 +719,8 @@ export function PlayView() {
           </div>
         </div>
 
-        {/* Full-Width Large Piano Keys (196px tall) — Separate White & Opaque Black Layers */}
-        <div className="relative flex h-[196px] select-none overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
+        {/* Full-Width Large Piano Keys (196px tall) — Multi-Touch Enabled White & Opaque Black Layers */}
+        <div className="relative flex h-[196px] touch-none select-none overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
           <div className="relative flex flex-1" style={{ minWidth: keyboardRange === '61' ? 980 : 680 }}>
             {/* Layer 1: White Keys */}
             <div className="flex flex-1 h-full">

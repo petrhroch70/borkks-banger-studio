@@ -581,6 +581,84 @@ export class AudioEngine {
     return this.masterGain!;
   }
 
+  /** Preload HD instruments & real drums for a Studio project and return an offline sample provider. */
+  async prepareOfflineSampleProvider(instrumentIds: string[]): Promise<{
+    getNoteBuffer: (
+      instrumentId: string,
+      midiNote: number
+    ) => { buffer: AudioBuffer; playbackRate: number; gainScale: number; releaseSec: number } | null;
+    getDrumBuffer: (instrumentId: string, midiNote: number) => AudioBuffer | null;
+  }> {
+    if (!this.unlocked) {
+      await this.unlock();
+    }
+    await this.hdSamples.loadRealDrums();
+    const uniqueIds = Array.from(new Set(instrumentIds));
+    await Promise.all(
+      uniqueIds.map(async (id) => {
+        const preset = this.presets.getById(id);
+        if (!preset) return;
+        if (preset.engine === 'hd-sample' && preset.hdSampleConfig) {
+          await this.hdSamples.ensureLoaded(preset.id, preset.hdSampleConfig);
+        } else if (preset.engine === 'drums' && preset.drumKitFolder) {
+          await this.hdSamples.loadRealDrumKit(preset.drumKitFolder);
+        }
+      })
+    );
+
+    const resolveKey = (instrumentId: string): string | null => {
+      const preset = this.presets.getById(instrumentId);
+      if (!preset?.hdSampleConfig) return null;
+      const cfg = preset.hdSampleConfig;
+      if (cfg.provider === 'splendid-piano') return 'acoustic_grand_piano';
+      if (cfg.provider === 'electric-piano') {
+        if (cfg.instrument === 'CP80') return 'electric_grand_piano';
+        if (cfg.instrument === 'WurlitzerEP200') return 'electric_piano_1';
+        return 'electric_piano_2';
+      }
+      if (cfg.provider === 'mellotron') {
+        if (cfg.instrument.includes('CHOIR')) return 'choir_aahs';
+        if (cfg.instrument.includes('FLUTE')) return 'flute';
+        return 'string_ensemble_1';
+      }
+      return cfg.instrument;
+    };
+
+    return {
+      getNoteBuffer: (instrumentId, midiNote) => {
+        const key = resolveKey(instrumentId);
+        if (!key) return null;
+        const bank = this.hdSamples.getDecodedBank(key);
+        if (!bank || bank.midiKeys.length === 0) return null;
+        let closest = bank.midiKeys[0]!;
+        let bestDist = Math.abs(midiNote - closest);
+        for (let i = 1; i < bank.midiKeys.length; i += 1) {
+          const cand = bank.midiKeys[i]!;
+          const dist = Math.abs(midiNote - cand);
+          if (dist < bestDist) {
+            closest = cand;
+            bestDist = dist;
+          }
+        }
+        const buffer = bank.buffers.get(closest);
+        if (!buffer) return null;
+        return {
+          buffer,
+          playbackRate: Math.pow(2, (midiNote - closest) / 12),
+          gainScale: bank.gainScale,
+          releaseSec: bank.isLongDecay ? 0.55 : bank.isPiano ? 0.35 : 0.18,
+        };
+      },
+      getDrumBuffer: (instrumentId, midiNote) => {
+        const preset = this.presets.getById(instrumentId);
+        const kit = preset?.drumKitFolder ?? 'lm2';
+        const kind: DrumPadSpec['kind'] | 'sub808' =
+          midiNote <= 36 ? 'kick' : midiNote <= 40 ? 'snare' : midiNote <= 44 ? 'hihatClosed' : 'crash';
+        return this.hdSamples.getRealDrumBuffer(kind, kit);
+      },
+    };
+  }
+
   /** Play a short auxiliary accompaniment note (used by Learn mode auto-hand / preview) using real Salamander Grand! */
   playAuxNote(midiNote: number, durationSec: number, velocity = 0.65): void {
     if (!this.unlocked) return;
