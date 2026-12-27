@@ -2,6 +2,7 @@ mod vst_bridge;
 
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 use tauri::{AppHandle, Manager};
 use vst_bridge::host::{
     vst_add_custom_folder, vst_get_slots, vst_load_plugin, vst_scan_plugins, vst_set_parameter,
@@ -127,6 +128,43 @@ fn bbs_save_binary_file(
     Ok(Some(target.to_string_lossy().to_string()))
 }
 
+#[tauri::command]
+fn bbs_open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("Only http/https external URLs are permitted".to_string());
+    }
+    if trimmed.chars().any(|c| c.is_control() || c == '"' || c == '`' || c == '\'') {
+        return Err("Invalid characters in URL".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .spawn()
+            .map_err(|e| format!("Failed to open URL in Windows browser: {e}"))?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Failed to open URL on macOS: {e}"))?;
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Failed to open URL on Linux: {e}"))?;
+    }
+
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -140,6 +178,7 @@ pub fn run() {
             bbs_storage_remove,
             bbs_storage_list,
             bbs_save_binary_file,
+            bbs_open_external_url,
             vst_scan_plugins,
             vst_add_custom_folder,
             vst_get_slots,

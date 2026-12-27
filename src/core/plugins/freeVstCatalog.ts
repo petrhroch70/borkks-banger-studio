@@ -139,7 +139,7 @@ export const FREE_VST_CATALOG: readonly FreeVstPluginEntry[] = [
     formats: ['VST3'],
     license: 'Freeware',
     descKey: 'soundhub.freeVst.supermassive',
-    officialUrl: 'https://valhalladsp.com/shop/reverb/valhalla-supermassive/',
+    officialUrl: 'https://valhalladsp.com/shop/delays/valhalla-supermassive/',
   },
   {
     id: 'tdr-nova',

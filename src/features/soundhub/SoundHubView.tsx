@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FREE_VST_CATALOG, type FreeVstCategory } from '../../core/plugins/freeVstCatalog';
 import { SOUND_HUB_CATALOG } from '../../core/storage/soundHubCatalog';
-import { isTauriEnv, saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
+import { isTauriEnv, openExternalUrl, saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore } from '../../store/useStudioStore';
 
@@ -556,6 +556,10 @@ export function SoundHubView() {
                       href={vst.officialUrl}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        void openExternalUrl(vst.officialUrl);
+                      }}
                       className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[10px] font-black uppercase text-cyan-200 transition hover:bg-cyan-500/25"
                     >
                       <span>{t('soundhub.downloadOfficial')}</span>

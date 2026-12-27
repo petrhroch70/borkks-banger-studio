@@ -131,3 +131,24 @@ export function openFileDialog(accept: string): Promise<File | null> {
     input.click();
   });
 }
+
+/**
+ * Opens an external http/https URL safely in the system's default browser:
+ * - On Tauri v2 desktop: invokes native Rust `bbs_open_external_url` (WebView2 blocks target="_blank").
+ * - On Web PWA: uses `window.open(..., '_blank', 'noopener,noreferrer')`.
+ */
+export async function openExternalUrl(url: string): Promise<void> {
+  const clean = url.trim();
+  if (!(clean.startsWith('https://') || clean.startsWith('http://'))) return;
+  if (isTauriEnv()) {
+    try {
+      await invokeTauriCommand<void>('bbs_open_external_url', { url: clean });
+      return;
+    } catch {
+      // Fallback to browser window.open below
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.open(clean, '_blank', 'noopener,noreferrer');
+  }
+}
