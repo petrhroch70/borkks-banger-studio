@@ -1,18 +1,11 @@
-import { Soundfont } from 'smplr';
+import * as Tone from 'tone';
 import type { DrumPadSpec, HdSampleConfig } from './types';
 
-interface PlayableSmplrInstrument {
-  load: Promise<unknown>;
-  start: (ev: { note: number; velocity?: number; detune?: number }) => unknown;
-  stop: (target?: number | string) => void;
-  disconnect: () => void;
-}
-
 /**
- * Resolves any HD provider/instrument request to our locally bundled FluidR3_GM
- * multi-sample files inside `public/samples/sf/*.js` (100% offline, bundled inside .exe!).
+ * Maps any HD provider/instrument request to our locally bundled FluidR3_GM
+ * multi-sample files inside `public/samples/sf/*.js` (100% offline, bundled inside .exe).
  */
-function resolveLocalSoundfontInstrument(config: HdSampleConfig): string {
+export function resolveLocalSoundfontInstrument(config: HdSampleConfig): string {
   if (config.provider === 'splendid-piano') return 'acoustic_grand_piano';
   if (config.provider === 'electric-piano') {
     if (config.instrument === 'CP80') return 'electric_grand_piano';
@@ -25,6 +18,54 @@ function resolveLocalSoundfontInstrument(config: HdSampleConfig): string {
     return 'string_ensemble_1';
   }
   return config.instrument;
+}
+
+const FLAT_TO_SHARP: Readonly<Record<string, string>> = {
+  Db: 'C#',
+  Eb: 'D#',
+  Gb: 'F#',
+  Ab: 'G#',
+  Bb: 'A#',
+};
+
+function normalizeNoteName(note: string): string {
+  const m = /^([A-G]b)(-?\d)$/.exec(note);
+  if (!m) return note;
+  const sharp = FLAT_TO_SHARP[m[1]!];
+  return sharp ? `${sharp}${m[2]}` : note;
+}
+
+/**
+ * Clean, deterministic parser for our locally bundled MIDI.js FluidR3_GM soundfont files.
+ * Works regardless of whether the file has a trailing comma or standard JSON formatting.
+ */
+export function parseMidiJsSoundfont(source: string): Record<string, string> {
+  const assignIdx = source.indexOf('MIDI.Soundfont.');
+  const startIdx = source.indexOf('{', assignIdx >= 0 ? assignIdx : 0);
+  const endIdx = source.lastIndexOf('}');
+  if (startIdx < 0 || endIdx <= startIdx) {
+    throw new Error('Invalid MIDI.js Soundfont format');
+  }
+  const cleanJson = source.slice(startIdx, endIdx + 1).replace(/,\s*}/g, '}');
+  const raw = JSON.parse(cleanJson) as Record<string, unknown>;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string' && v.includes(',')) {
+      out[normalizeNoteName(k)] = v;
+    }
+  }
+  return out;
+}
+
+export function base64DataUriToArrayBuffer(dataUri: string): ArrayBuffer {
+  const commaIdx = dataUri.indexOf(',');
+  const b64 = commaIdx >= 0 ? dataUri.slice(commaIdx + 1) : dataUri;
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
 }
 
 const REAL_DRUM_FILES: Readonly<Record<DrumPadSpec['kind'] | 'sub808', string>> = {
@@ -40,18 +81,18 @@ const REAL_DRUM_FILES: Readonly<Record<DrumPadSpec['kind'] | 'sub808', string>> 
 };
 
 /**
- * Pure core HD multi-sample & real drum sample engine built on `smplr` + Web Audio.
- * - Loads 48 real multi-sampled studio instruments & 10 real studio drum hits directly from
- *   the app's local bundled `/samples/` directory (zero internet required, instant inside .exe!).
- * - Routes 100% of audio into AudioEngine's FxRack -> Glue Compressor -> Tone.Limiter(-1).
- * - Uses an LRU cache of up to 8 active instruments in RAM.
+ * Pure core HD multi-sample & real studio drum engine built natively on Tone.Sampler + Tone.getContext().
+ * - Zero third-party parser quirks and zero rawContext/standardized-audio-context mismatches!
+ * - Decodes our 48 locally bundled FluidR3_GM real MP3 multi-samples directly into Tone.Sampler
+ *   routed through FxRack -> Glue Compressor -> Tone.Limiter(-1).
+ * - Decodes our 10 locally bundled LM-2 + TR-808 studio drums into ToneAudioBuffers.
  */
 export class HdSampleEngine {
-  private context: AudioContext | null = null;
-  private destination: AudioNode | null = null;
-  private cache = new Map<string, PlayableSmplrInstrument>();
+  private destination: Tone.ToneAudioNode | null = null;
+  private cache = new Map<string, Tone.Sampler>();
+  private loadingPromises = new Map<string, Promise<boolean>>();
   private readyIds = new Set<string>();
-  private drumBuffers = new Map<string, AudioBuffer>();
+  private drumBuffers = new Map<string, Tone.ToneAudioBuffer>();
   private drumsLoading = false;
   private drumsLoaded = false;
   private loadingId: string | null = null;
@@ -59,8 +100,7 @@ export class HdSampleEngine {
   private activeId: string | null = null;
   private listeners = new Set<() => void>();
 
-  attach(context: AudioContext, destination: AudioNode): void {
-    this.context = context;
+  attach(destination: Tone.ToneAudioNode): void {
     this.destination = destination;
   }
 
@@ -83,16 +123,16 @@ export class HdSampleEngine {
     };
   }
 
-  isReady(presetId: string): boolean {
-    return this.readyIds.has(presetId) && this.cache.has(presetId);
+  isReady(cacheKey: string): boolean {
+    return this.readyIds.has(cacheKey) && this.cache.has(cacheKey);
   }
 
-  /** Preload bundled real studio drum kit samples (LM-2 + TR-808) into Web Audio buffers. */
+  /** Preload bundled real studio drum kit samples (LM-2 + TR-808) into ToneAudioBuffers. */
   async loadRealDrums(): Promise<void> {
-    if (this.drumsLoaded || this.drumsLoading || !this.context) return;
+    if (this.drumsLoaded || this.drumsLoading) return;
     this.drumsLoading = true;
     try {
-      const ctx = this.context;
+      const ctx = Tone.getContext();
       await Promise.all(
         Object.entries(REAL_DRUM_FILES).map(async ([kind, url]) => {
           try {
@@ -100,9 +140,9 @@ export class HdSampleEngine {
             if (!res.ok) return;
             const arr = await res.arrayBuffer();
             const decoded = await ctx.decodeAudioData(arr);
-            this.drumBuffers.set(kind, decoded);
+            this.drumBuffers.set(kind, new Tone.ToneAudioBuffer(decoded));
           } catch {
-            // Keep graceful fallback to Tone drum bank for individual failed decode
+            // Keep graceful fallback to Tone drum bank for individual decode failure
           }
         })
       );
@@ -112,23 +152,23 @@ export class HdSampleEngine {
     }
   }
 
-  /** Play a real bundled studio drum sample directly into master/FX bus. Returns true if played. */
+  /** Play a real bundled studio drum sample directly into FxRack -> Limiter(-1). */
   triggerRealDrum(kind: DrumPadSpec['kind'] | 'sub808', velocity01 = 0.9): boolean {
-    if (!this.context || !this.destination) return false;
+    if (!this.destination) return false;
     const buf = this.drumBuffers.get(kind);
-    if (!buf) return false;
+    if (!buf || !buf.loaded) return false;
 
-    const src = this.context.createBufferSource();
-    src.buffer = buf;
-    const gain = this.context.createGain();
-    gain.gain.value = Math.max(0.08, Math.min(1.15, velocity01 * 1.05));
-    src.connect(gain);
-    gain.connect(this.destination);
-    src.onended = () => {
-      src.disconnect();
-      gain.disconnect();
-    };
-    src.start();
+    const gain = new Tone.Gain(Math.max(0.1, Math.min(1.25, velocity01 * 1.1))).connect(
+      this.destination
+    );
+    const src = new Tone.ToneBufferSource({
+      url: buf,
+      onended: () => {
+        src.dispose();
+        gain.dispose();
+      },
+    }).connect(gain);
+    src.start(Tone.now());
     return true;
   }
 
@@ -136,59 +176,100 @@ export class HdSampleEngine {
     this.activeId = presetId;
     this.lastError = null;
 
-    const localInstrument = resolveLocalSoundfontInstrument(config);
-    const cacheKey = localInstrument;
+    const cacheKey = resolveLocalSoundfontInstrument(config);
 
     if (this.cache.has(cacheKey) && this.readyIds.has(cacheKey)) {
       this.readyIds.add(presetId);
-      this.loadingId = null;
+      if (this.loadingId === presetId) this.loadingId = null;
       this.emit();
       return true;
     }
 
-    if (!this.context || !this.destination) return false;
+    const existingPromise = this.loadingPromises.get(cacheKey);
+    if (existingPromise) {
+      const ok = await existingPromise;
+      if (ok) {
+        this.readyIds.add(presetId);
+        this.emit();
+      }
+      return ok;
+    }
+
+    if (!this.destination) return false;
 
     this.loadingId = presetId;
     this.emit();
 
-    try {
-      if (this.cache.size >= 8) {
-        const oldestKey = this.cache.keys().next().value;
-        if (oldestKey && oldestKey !== cacheKey) {
-          const oldInst = this.cache.get(oldestKey);
-          oldInst?.stop();
-          oldInst?.disconnect();
-          this.cache.delete(oldestKey);
-          this.readyIds.delete(oldestKey);
+    const loadTask = (async (): Promise<boolean> => {
+      try {
+        const res = await fetch(`/samples/sf/${cacheKey}-mp3.js`);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} loading /samples/sf/${cacheKey}-mp3.js`);
         }
-      }
+        const jsText = await res.text();
+        const noteDataUris = parseMidiJsSoundfont(jsText);
 
-      const inst = new Soundfont(this.context, {
-        instrumentUrl: `/samples/sf/${localInstrument}-mp3.js`,
-        loadLoopData: false,
-        destination: this.destination,
-        volume: config.volume ?? 116,
-      }) as unknown as PlayableSmplrInstrument;
+        const ctx = Tone.getContext();
+        const decodedUrls: Record<string, Tone.ToneAudioBuffer> = {};
 
-      this.cache.set(cacheKey, inst);
-      await inst.load;
-      this.readyIds.add(cacheKey);
-      this.readyIds.add(presetId);
-      if (this.loadingId === presetId) {
-        this.loadingId = null;
+        await Promise.all(
+          Object.entries(noteDataUris).map(async ([noteName, dataUri]) => {
+            try {
+              const arrayBuf = base64DataUriToArrayBuffer(dataUri);
+              const audioBuf = await ctx.decodeAudioData(arrayBuf);
+              decodedUrls[noteName] = new Tone.ToneAudioBuffer(audioBuf);
+            } catch {
+              // Skip any single note decode error without failing the instrument
+            }
+          })
+        );
+
+        if (Object.keys(decodedUrls).length === 0) {
+          throw new Error(`No audio buffers decoded for ${cacheKey}`);
+        }
+
+        // Trim LRU cache if more than 10 HD instruments are loaded in RAM
+        if (this.cache.size >= 10) {
+          const oldestKey = this.cache.keys().next().value;
+          if (oldestKey && oldestKey !== cacheKey) {
+            const oldSampler = this.cache.get(oldestKey);
+            oldSampler?.releaseAll();
+            oldSampler?.dispose();
+            this.cache.delete(oldestKey);
+            this.readyIds.delete(oldestKey);
+          }
+        }
+
+        const sampler = new Tone.Sampler({
+          urls: decodedUrls,
+          release: 0.45,
+          volume: 2,
+        }).connect(this.destination!);
+
+        this.cache.set(cacheKey, sampler);
+        this.readyIds.add(cacheKey);
+        this.readyIds.add(presetId);
+        if (this.loadingId === presetId) {
+          this.loadingId = null;
+        }
+        this.emit();
+        return true;
+      } catch (err) {
+        this.cache.delete(cacheKey);
+        this.readyIds.delete(cacheKey);
+        if (this.loadingId === presetId) {
+          this.loadingId = null;
+        }
+        this.lastError = err instanceof Error ? err.message : presetId;
+        this.emit();
+        return false;
+      } finally {
+        this.loadingPromises.delete(cacheKey);
       }
-      this.emit();
-      return true;
-    } catch {
-      this.cache.delete(cacheKey);
-      this.readyIds.delete(cacheKey);
-      if (this.loadingId === presetId) {
-        this.loadingId = null;
-      }
-      this.lastError = presetId;
-      this.emit();
-      return false;
-    }
+    })();
+
+    this.loadingPromises.set(cacheKey, loadTask);
+    return loadTask;
   }
 
   noteOn(
@@ -200,31 +281,28 @@ export class HdSampleEngine {
   ): boolean {
     const cacheKey = resolveLocalSoundfontInstrument(config);
     if (!this.readyIds.has(cacheKey)) return false;
-    const inst = this.cache.get(cacheKey);
-    if (!inst) return false;
-    const vel127 = Math.max(1, Math.min(127, Math.round(velocity01 * 127)));
-    inst.start({
-      note: midiNote,
-      velocity: vel127,
-      detune: pitchBendSemitones * 100,
-    });
-    // Ensure presetId is marked ready if loaded via shared local sample bank
+    const sampler = this.cache.get(cacheKey);
+    if (!sampler) return false;
+
+    const freq = Tone.Frequency(midiNote + pitchBendSemitones, 'midi').toFrequency();
+    sampler.triggerAttack(freq, Tone.now(), Math.max(0.08, Math.min(1, velocity01)));
     if (!this.readyIds.has(presetId)) {
       this.readyIds.add(presetId);
     }
     return true;
   }
 
-  noteOff(config: HdSampleConfig, midiNote: number): void {
+  noteOff(config: HdSampleConfig, midiNote: number, pitchBendSemitones = 0): void {
     const cacheKey = resolveLocalSoundfontInstrument(config);
-    const inst = this.cache.get(cacheKey);
-    if (!inst) return;
-    inst.stop(midiNote);
+    const sampler = this.cache.get(cacheKey);
+    if (!sampler) return;
+    const freq = Tone.Frequency(midiNote + pitchBendSemitones, 'midi').toFrequency();
+    sampler.triggerRelease(freq, Tone.now());
   }
 
   releaseAll(): void {
-    for (const inst of this.cache.values()) {
-      inst.stop();
+    for (const sampler of this.cache.values()) {
+      sampler.releaseAll();
     }
   }
 
@@ -233,18 +311,21 @@ export class HdSampleEngine {
   }
 
   dispose(): void {
-    for (const inst of this.cache.values()) {
-      inst.stop();
-      inst.disconnect();
+    for (const sampler of this.cache.values()) {
+      sampler.releaseAll();
+      sampler.dispose();
+    }
+    for (const buf of this.drumBuffers.values()) {
+      buf.dispose();
     }
     this.cache.clear();
+    this.loadingPromises.clear();
     this.readyIds.clear();
     this.drumBuffers.clear();
     this.drumsLoaded = false;
     this.drumsLoading = false;
     this.loadingId = null;
     this.activeId = null;
-    this.context = null;
     this.destination = null;
   }
 

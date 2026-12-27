@@ -178,7 +178,6 @@ export class AudioEngine {
   private insertPhaser: Tone.Phaser | null = null;
   private insertTremolo: Tone.Tremolo | null = null;
   private insertEq3: Tone.EQ3 | null = null;
-  private hdSampleBus: GainNode | null = null;
   private masterCompressor: Tone.Compressor | null = null;
   private masterLimiter: Tone.Limiter | null = null;
   private spectrumAnalyser: Tone.Analyser | null = null;
@@ -548,7 +547,8 @@ export class AudioEngine {
     }
 
     if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
-      this.hdSamples.noteOff(this.activePreset.hdSampleConfig, midiNote);
+      this.hdSamples.noteOff(this.activePreset.hdSampleConfig, midiNote, this.pitchBend * 2);
+      return;
     }
 
     const freq = midiToFrequency(midiNote);
@@ -749,7 +749,6 @@ export class AudioEngine {
     this.insertTremolo?.dispose();
     this.insertEq3?.dispose();
     this.hdSamples.dispose();
-    this.hdSampleBus?.disconnect();
     this.masterGain?.dispose();
     this.masterCompressor?.dispose();
     this.spectrumAnalyser?.dispose();
@@ -773,7 +772,6 @@ export class AudioEngine {
     this.insertPhaser = null;
     this.insertTremolo = null;
     this.insertEq3 = null;
-    this.hdSampleBus = null;
     this.masterGain = null;
     this.masterCompressor = null;
     this.spectrumAnalyser = null;
@@ -828,13 +826,8 @@ export class AudioEngine {
     this.fxRack = new FxRack();
     this.fxRack.output.connect(this.masterGain);
 
-    // Attach smplr HD Multi-Sample Engine cleanly into FxRack -> Master Compressor -> Tone.Limiter(-1)
-    if ('createGain' in rawCtx) {
-      this.hdSampleBus = (rawCtx as AudioContext).createGain();
-      this.hdSampleBus.gain.value = 1;
-      Tone.connect(this.hdSampleBus, this.fxRack.input);
-      this.hdSamples.attach(rawCtx as AudioContext, this.hdSampleBus);
-    }
+    // Attach native Tone.Sampler HD Multi-Sample Engine directly into FxRack -> Limiter(-1)
+    this.hdSamples.attach(this.fxRack.input);
 
     this.frankenSynth = new FrankenSynthEngine(this.pendingFrankenPatch ?? undefined);
     this.frankenSynth.output.connect(this.masterGain);
@@ -889,7 +882,7 @@ export class AudioEngine {
     if (!this.presetFilter || !this.standardSynth || !this.fmSynth) return;
 
     const preset = this.activePreset;
-    if (preset.engine === 'standard' && preset.standardConfig) {
+    if ((preset.engine === 'standard' || preset.engine === 'hd-sample') && preset.standardConfig) {
       const cfg = preset.standardConfig;
       this.standardSynth.set({
         oscillator: { type: cfg.oscillatorType } as never,

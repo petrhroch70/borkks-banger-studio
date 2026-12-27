@@ -754,6 +754,10 @@ export class StudioRuntime {
     this.audio.selectPreset(presetId);
     this.activeNotes.clear();
     this.activeNoteVelocities.clear();
+    if (!this.audio.isUnlocked()) {
+      // Clicking a preset card is a valid user gesture -> unlock Web Audio & decode HD samples immediately!
+      void this.unlockAudio();
+    }
     this.emitSnapshot();
   }
 
