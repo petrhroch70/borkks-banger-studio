@@ -821,7 +821,8 @@
     "studioExportMidi": "Exports all project MIDI tracks into a standard .MID file for any DAW.",
     "studioExportProj": "Saves the complete project as a .bbsproj file for backup or sharing.",
     "frankenImport": "Import a Frankensound patch (.bbsfranken/.json), SoundFont (.sf2), or audio sample (.wav/.mp3/.ogg/.flac) straight into STITCH Layer A.",
-    "frankenExportAudio": "Export the current Frankensound patch as .bbsfranken JSON, rendered studio audio (.WAV / .MP3), or MIDI riff (.MID)."
+    "frankenExportAudio": "Export the current Frankensound patch as .bbsfranken JSON, rendered studio audio (.WAV / .MP3), or MIDI riff (.MID).",
+    "settingsButton": "Open audio output, MIDI hardware, transpose, plugin folders, and backup settings (Ctrl+,)."
   },
   "help": {
     "shortBtn": "Help",
@@ -963,6 +964,90 @@
       "thrashLead": "Aggressive thrash metal harmonic lead",
       "crystalCave": "Crystalline cavern ambient bell pluck",
       "lofiKit": "Warm dusty lo-fi drum kit"
+    }
+  },
+  "settings": {
+    "shortBtn": "Settings",
+    "title": "Studio Settings",
+    "subtitle": "Audio output, MIDI hardware, interface, plugins, and data backup",
+    "tabs": {
+      "audio": "Audio",
+      "midi": "MIDI & Hardware",
+      "ui": "Interface & Language",
+      "plugins": "Plugins & Folders",
+      "data": "Data & Backup"
+    },
+    "audio": {
+      "devicesTitle": "Audio Output & Microphone",
+      "refreshDevices": "Refresh List",
+      "outputLabel": "Output Device (Speakers / Headphones / Audio Interface)",
+      "inputLabel": "Microphone Input (for Mic Sampler)",
+      "systemDefault": "System Default Device",
+      "testTone": "Test Sound (C4)",
+      "outputUpdated": "Audio output device updated.",
+      "sinkIdUnsupported": "This browser does not support direct output switching — select your output in OS sound settings.",
+      "latencyModeLabel": "Audio Performance & Latency Mode",
+      "latencyInteractive": "Low Latency — Live Playing (Recommended)",
+      "latencyBalanced": "Balanced — General Purpose",
+      "latencyPlayback": "Stable — Older Laptops",
+      "openCalibration": "Run Tap Test",
+      "concertPitch": "Concert Tuning (A4)",
+      "showBtNotice": "Show Bluetooth latency tip banner",
+      "panicTitle": "Emergency Silence (MIDI / Audio PANIC)",
+      "panicDesc": "Immediately silences stuck notes, releases sustain, and stops all loops.",
+      "panicBtn": "PANIC — Silence All",
+      "panicDone": "All notes and loops silenced."
+    },
+    "midi": {
+      "devicesTitle": "Connected MIDI Devices",
+      "rescanBtn": "Rescan MIDI",
+      "rescanDone": "MIDI device list refreshed.",
+      "inputsLabel": "MIDI Inputs",
+      "outputsLabel": "MIDI Outputs (LED / Feedback)",
+      "virtualBadge": "Virtual",
+      "hardwareBadge": "USB Hardware",
+      "velocityCurve": "Velocity Curve",
+      "curves": {
+        "linear": "Linear (Default)",
+        "soft": "Soft — Easier to hit loud dynamics",
+        "hard": "Hard — Finer soft piano control",
+        "fixed100": "Fixed Dynamics (Fixed 100)"
+      },
+      "globalTranspose": "Global Transpose",
+      "lpTestRgb": "Test Launchpad RGB",
+      "lpLiveMode": "Launchpad → Live Mode",
+      "lpTestSent": "RGB test wave sent to Launchpad Mini [MK3]!",
+      "lpLiveSent": "Launchpad Mini [MK3] switched back to Live Mode.",
+      "lpNotConnected": "Launchpad Mini [MK3] is not connected via USB.",
+      "clearLearn": "Clear MIDI Learn",
+      "learnCleared": "All MIDI Learn CC mappings cleared."
+    },
+    "ui": {
+      "language": "App Language",
+      "showTooltips": "Show hover help tooltips"
+    },
+    "plugins": {
+      "title": "VST3 / CLAP & WAM2 Folders",
+      "summary": "Detected modules: {{count}} • Active insert slots: {{active}}",
+      "foldersLabel": "Scanned Windows Plugin Directories",
+      "scanDone": "Plugin scan complete.",
+      "folderAdded": "Custom plugin directory added and scanned."
+    },
+    "data": {
+      "modeDesktop": "Native Windows Desktop (.EXE)",
+      "modeWeb": "Web App / PWA",
+      "backupTitle": "Full Backup & Restore",
+      "backupDesc": "Exports your settings, custom Frankensound patches, Studio projects, and progress into a single .json file.",
+      "exportBackup": "Export Backup (.json)",
+      "importBackup": "Import Backup (.json)",
+      "backupExported": "Backup exported.",
+      "backupImported": "Backup restored successfully!",
+      "backupInvalid": "File is not a valid BORKK'S BANGER STUDIO backup.",
+      "resetDefaults": "Reset Default Settings",
+      "confirmReset": "Confirm Reset to Defaults",
+      "resetDone": "Settings restored to defaults.",
+      "clearCache": "Clear Web Cache (PWA)",
+      "cacheCleared": "Web cache and Service Worker cleared."
     }
   },
   "recovery": {

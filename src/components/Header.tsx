@@ -3,7 +3,6 @@ import {
   Download,
   Film,
   FlaskConical,
-  Gauge,
   Globe,
   GraduationCap,
   HelpCircle,
@@ -11,6 +10,7 @@ import {
   MonitorDown,
   Package,
   Play,
+  Settings,
   ShieldCheck,
   User,
   Volume2,
@@ -26,6 +26,7 @@ import { BangerReelModal } from './BangerReelModal';
 import { ContextualHelpModal } from './ContextualHelpModal';
 import { HelpTooltip } from './HelpTooltip';
 import { LatencyCalibrationModal } from './LatencyCalibrationModal';
+import { SettingsModal } from './SettingsModal';
 import { SpectrumVisualizer } from './SpectrumVisualizer';
 
 const NAV_ITEMS: ReadonlyArray<{
@@ -51,6 +52,7 @@ export function Header() {
   const [reelModalOpen, setReelModalOpen] = useState(false);
   const [calibModalOpen, setCalibModalOpen] = useState(false);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -58,17 +60,25 @@ export function Header() {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
     };
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        setSettingsModalOpen((v) => !v);
+      }
+    };
     window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    window.addEventListener('keydown', onShortcut);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler);
+      window.removeEventListener('keydown', onShortcut);
+    };
   }, []);
   const activeSection = useStudioStore((s) => s.activeSection);
   const setActiveSection = useStudioStore((s) => s.setActiveSection);
   const audioUnlocked = useStudioStore((s) => s.snapshot.audioUnlocked);
   const virtualMidiEnabled = useStudioStore((s) => s.snapshot.virtualMidiEnabled);
-  const showEnStudioTerms = useStudioStore((s) => s.showEnStudioTerms);
   const unlockAudio = useStudioStore((s) => s.unlockAudio);
   const setVirtualMidiEnabled = useStudioStore((s) => s.setVirtualMidiEnabled);
-  const setShowEnStudioTerms = useStudioStore((s) => s.setShowEnStudioTerms);
 
   const profiles = useProfileStore((s) => s.profiles);
   const activeProfileId = useProfileStore((s) => s.activeProfileId);
@@ -158,17 +168,6 @@ export function Header() {
             </button>
           </HelpTooltip>
 
-          <HelpTooltip text={t('tooltips.calibration')} align="right">
-            <button
-              type="button"
-              onClick={() => setCalibModalOpen(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-bold text-zinc-300 transition hover:border-cyan-400 hover:text-white"
-            >
-              <Gauge className="h-3.5 w-3.5 text-cyan-400" />
-              <span className="hidden xl:inline">{activeProfile.latencyOffsetMs ?? 0}ms</span>
-            </button>
-          </HelpTooltip>
-
           <HelpTooltip text={t('tooltips.bangerReel')} align="right">
             <button
               type="button"
@@ -179,22 +178,6 @@ export function Header() {
               <span className="hidden lg:inline">{t('reels.button')}</span>
             </button>
           </HelpTooltip>
-
-          {currentLang === 'cs' && (
-            <HelpTooltip text={t('tooltips.enTerms')} align="right">
-              <button
-                type="button"
-                onClick={() => setShowEnStudioTerms(!showEnStudioTerms)}
-                className={`hidden items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition sm:inline-flex ${
-                  showEnStudioTerms
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                    : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <span>{t('header.enTerms')}</span>
-              </button>
-            </HelpTooltip>
-          )}
 
           <HelpTooltip text={t('tooltips.virtualMidi')} align="right">
             <button
@@ -225,6 +208,18 @@ export function Header() {
             >
               <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
               <span className="hidden 2xl:inline">{t('help.shortBtn')}</span>
+            </button>
+          </HelpTooltip>
+
+          <HelpTooltip text={t('tooltips.settingsButton')} align="right">
+            <button
+              type="button"
+              onClick={() => setSettingsModalOpen(true)}
+              aria-label={t('settings.title')}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-bold text-zinc-200 transition hover:border-cyan-400 hover:text-white"
+            >
+              <Settings className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="hidden xl:inline">{t('settings.shortBtn')}</span>
             </button>
           </HelpTooltip>
 
@@ -267,6 +262,11 @@ export function Header() {
       <BangerReelModal open={reelModalOpen} onClose={() => setReelModalOpen(false)} />
       <LatencyCalibrationModal open={calibModalOpen} onClose={() => setCalibModalOpen(false)} />
       <ContextualHelpModal open={helpModalOpen} onClose={() => setHelpModalOpen(false)} />
+      <SettingsModal
+        open={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
+        onOpenCalibration={() => setCalibModalOpen(true)}
+      />
     </>
   );
 }

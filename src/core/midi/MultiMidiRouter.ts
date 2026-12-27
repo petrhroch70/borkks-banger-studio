@@ -1,4 +1,9 @@
 import {
+  applyVelocityCurve,
+  clampTranspose,
+  type VelocityCurveMode,
+} from '../config/appSettings';
+import {
   buildLaunchpadCelebrationFrameSysEx,
   buildLaunchpadFaderSetupSysEx,
   buildLaunchpadLayoutSysEx,
@@ -88,9 +93,84 @@ export class MultiMidiRouter {
   private learningTarget: { targetId: string; label: string } | null = null;
   private learnMappings = new Map<string, MidiLearnMapping>();
   private welcomeBannerText = "BORKK'S BANGER STUDIO";
+  private disabledDeviceIds = new Set<string>();
+  private velocityCurve: VelocityCurveMode = 'linear';
+  private globalTranspose = 0;
+  private activeTransposedNotes = new Map<string, number>();
 
   setWelcomeBannerText(text: string): void {
     this.welcomeBannerText = text;
+  }
+
+  setDeviceEnabled(deviceId: string, enabled: boolean): void {
+    if (enabled) {
+      this.disabledDeviceIds.delete(deviceId);
+    } else {
+      this.disabledDeviceIds.add(deviceId);
+    }
+    this.refreshDevices();
+  }
+
+  setDisabledDeviceIds(ids: readonly string[]): void {
+    this.disabledDeviceIds = new Set(ids);
+  }
+
+  getDisabledDeviceIds(): string[] {
+    return Array.from(this.disabledDeviceIds);
+  }
+
+  isDeviceEnabled(deviceId: string): boolean {
+    return !this.disabledDeviceIds.has(deviceId);
+  }
+
+  setVelocityCurve(curve: VelocityCurveMode): void {
+    this.velocityCurve = curve;
+  }
+
+  getVelocityCurve(): VelocityCurveMode {
+    return this.velocityCurve;
+  }
+
+  setGlobalTranspose(semitones: number): void {
+    this.globalTranspose = clampTranspose(semitones);
+  }
+
+  getGlobalTranspose(): number {
+    return this.globalTranspose;
+  }
+
+  async rescanAdapters(): Promise<MidiDeviceInfo[]> {
+    for (const adapter of this.adapters.values()) {
+      if (!adapter.isVirtual) {
+        try {
+          await adapter.init();
+        } catch {
+          // ignore re-init errors on unsupported browsers
+        }
+      }
+    }
+    this.refreshDevices();
+    return this.getDevices();
+  }
+
+  /** Gracefully return any connected Launchpad Mini [MK3] to Live Mode (SysEx 0E 00). */
+  resetLaunchpadLiveMode(): boolean {
+    const outputs = this.getOutputs().filter(
+      (o) => o.profileId === 'launchpad-mini-mk3' && !o.isVirtual
+    );
+    if (outputs.length === 0) return false;
+    for (const out of outputs) {
+      const profile = getMidiProfileById(out.profileId);
+      profile.onDisconnecting?.(out, (outId, bytes) => this.send(outId, bytes), outputs);
+    }
+    return true;
+  }
+
+  /** Clear all saved MIDI Learn CC mappings at once. */
+  clearAllMidiLearnMappings(): void {
+    this.learnMappings.clear();
+    this.learningTarget = null;
+    this.emitLearnState();
   }
 
   async registerAdapter(adapter: MidiAdapter): Promise<void> {
@@ -162,6 +242,7 @@ export class MultiMidiRouter {
   }
 
   send(outputDeviceId: string, bytes: readonly number[] | Uint8Array): boolean {
+    if (this.disabledDeviceIds.has(outputDeviceId)) return false;
     for (const adapter of this.adapters.values()) {
       const hasOutput = adapter.getOutputs().some((o) => o.id === outputDeviceId);
       if (hasOutput) {
@@ -357,6 +438,9 @@ export class MultiMidiRouter {
   }
 
   private handleRawMessage(adapter: MidiAdapter, msg: RawMidiMessage): void {
+    if (this.disabledDeviceIds.has(msg.deviceId)) {
+      return;
+    }
     const profile = resolveMidiProfile(msg.deviceName, 'input', adapter.isVirtual);
     const events = profile.parseMessage(msg);
     const rawHex = bytesToHex(msg.data);
@@ -375,7 +459,29 @@ export class MultiMidiRouter {
       return;
     }
 
-    for (const event of events) {
+    for (const rawEvent of events) {
+      let event: MidiNormalizedEvent = rawEvent;
+      if (rawEvent.type === 'noteOn') {
+        const transposedNote = Math.max(0, Math.min(127, rawEvent.note + this.globalTranspose));
+        const curvedVel = applyVelocityCurve(rawEvent.velocity, this.velocityCurve);
+        this.activeTransposedNotes.set(`${rawEvent.deviceId}:${rawEvent.note}`, transposedNote);
+        event = {
+          ...rawEvent,
+          note: transposedNote,
+          velocity: curvedVel,
+          rawVelocity: Math.max(1, Math.min(127, Math.round(curvedVel * 127))),
+        };
+      } else if (rawEvent.type === 'noteOff') {
+        const key = `${rawEvent.deviceId}:${rawEvent.note}`;
+        const prev = this.activeTransposedNotes.get(key);
+        this.activeTransposedNotes.delete(key);
+        const transposedNote = prev ?? Math.max(0, Math.min(127, rawEvent.note + this.globalTranspose));
+        event = {
+          ...rawEvent,
+          note: transposedNote,
+        };
+      }
+
       this.appendLog({
         id: `m-${++this.logCounter}`,
         timestamp: Date.now(),

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useStudioStore } from '../store/useStudioStore';
 
 interface HelpTooltipProps {
   text: string;
@@ -9,6 +10,7 @@ interface HelpTooltipProps {
 
 /**
  * Lightweight, zero-dependency cyber-studio hover tooltip bubble.
+ * Automatically respects the user's "Show hover tooltips" setting.
  */
 export function HelpTooltip({
   text,
@@ -16,6 +18,11 @@ export function HelpTooltip({
   position = 'bottom',
   align = 'center',
 }: HelpTooltipProps) {
+  const showTooltips = useStudioStore((s) => s.snapshot.settings.showTooltips);
+  if (!showTooltips) {
+    return <>{children}</>;
+  }
+
   const posClass = position === 'top' ? 'bottom-full mb-2' : 'top-full mt-2';
   const alignClass =
     align === 'right'

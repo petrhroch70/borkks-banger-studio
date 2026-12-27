@@ -206,6 +206,7 @@ export class AudioEngine {
   private pendingFrankenPatch: FrankenPatch | null = null;
   private pendingCustomSample: AudioBuffer | null = null;
   private masterVolume = 0.82;
+  private concertPitchHz = 440;
   private pitchBend = 0; // -1..+1 (±2 semitones)
   private modWheel = 0; // 0..1
   private sustainDown = false;
@@ -421,6 +422,54 @@ export class AudioEngine {
     }
   }
 
+  /** Returns semitone tuning offset relative to A4=440Hz (e.g. -0.3176 for 432Hz). */
+  private getConcertPitchSemitones(): number {
+    if (this.concertPitchHz === 440) return 0;
+    return 12 * Math.log2(this.concertPitchHz / 440);
+  }
+
+  setConcertPitchHz(hz: number): void {
+    const safe = Math.max(415, Math.min(466, Math.round(hz)));
+    this.concertPitchHz = safe;
+    const totalCents = (this.pitchBend * 2 + this.getConcertPitchSemitones()) * 100;
+    this.standardSynth?.set({ detune: totalCents });
+    this.fmSynth?.set({ detune: totalCents });
+  }
+
+  getConcertPitchHz(): number {
+    return this.concertPitchHz;
+  }
+
+  isAudioOutputSelectionSupported(): boolean {
+    const raw = Tone.getContext().rawContext as AudioContext & { setSinkId?: (id: string) => Promise<void> };
+    return Boolean(raw && typeof raw.setSinkId === 'function');
+  }
+
+  async setAudioOutputDevice(sinkId: string): Promise<boolean> {
+    const raw = Tone.getContext().rawContext as AudioContext & { setSinkId?: (id: string) => Promise<void> };
+    if (!raw || typeof raw.setSinkId !== 'function') return false;
+    try {
+      await raw.setSinkId(sinkId || '');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Emergency All-Notes-Off & Transport Stop (Audio/MIDI Panic). */
+  panicSilenceAll(): void {
+    this.sustainDown = false;
+    this.releaseAllNotes();
+    this.stopJam();
+  }
+
+  /** Plays a clean Salamander Concert Grand C4 test note to verify selected audio output. */
+  async playAudioTestTone(): Promise<void> {
+    if (!this.unlocked) {
+      await this.unlock();
+    }
+    this.playAuxNote(60, 0.75, 0.82);
+  }
   /** Plays a short crisp pulse for the Tap Latency Calibration Wizard. */
   playCalibrationPulse(): void {
     if (!this.unlocked) return;
@@ -716,18 +765,19 @@ export class AudioEngine {
     if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
       const presetId = this.activePreset.id;
       const cfg = this.activePreset.hdSampleConfig;
-      if (this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, this.pitchBend * 2)) {
+      const totalBend = this.pitchBend * 2 + this.getConcertPitchSemitones();
+      if (this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, totalBend)) {
         return;
       }
       // Never play a cheap synthetic triangle fallback for HD instruments — decode (~50ms) and play the REAL sample!
       void this.hdSamples.ensureLoaded(presetId, cfg).then((ok) => {
         if (!ok || this.activePreset.id !== presetId) return;
         if (this.heldNotes.has(midiNote)) {
-          this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, this.pitchBend * 2);
+          this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, totalBend);
         } else {
           // Even on a quick first click right after page refresh, play a natural short strike of the real sample!
-          this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, this.pitchBend * 2);
-          window.setTimeout(() => this.hdSamples.noteOff(cfg, midiNote, this.pitchBend * 2), 260);
+          this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, totalBend);
+          window.setTimeout(() => this.hdSamples.noteOff(cfg, midiNote, totalBend), 260);
         }
       });
       return;

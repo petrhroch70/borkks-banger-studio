@@ -25,6 +25,7 @@ export class MicSampler {
   private processedBuffer: AudioBuffer | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private mediaStream: MediaStream | null = null;
+  private preferredInputDeviceId: string | null = null;
   private chunks: Blob[] = [];
 
   private outputNode: Tone.Gain | null = null;
@@ -74,6 +75,10 @@ export class MicSampler {
     return () => this.listeners.delete(listener);
   }
 
+  setPreferredInputDeviceId(deviceId: string | null): void {
+    this.preferredInputDeviceId = deviceId && deviceId.trim() ? deviceId.trim() : null;
+  }
+
   async startRecording(): Promise<void> {
     if (this.state.isRecording) return;
     if (
@@ -88,7 +93,10 @@ export class MicSampler {
 
     try {
       this.state.errorKey = null;
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioConstraints: boolean | MediaTrackConstraints = this.preferredInputDeviceId
+        ? { deviceId: { exact: this.preferredInputDeviceId } }
+        : true;
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
       this.chunks = [];
       this.mediaRecorder = new MediaRecorder(this.mediaStream);
       this.mediaRecorder.ondataavailable = (ev) => {

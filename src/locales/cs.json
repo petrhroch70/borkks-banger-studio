@@ -821,7 +821,8 @@
     "studioExportMidi": "Vyexportuje všechny MIDI stopy projektu do standardního .MID souboru pro DAW.",
     "studioExportProj": "Uloží kompletní projekt do souboru .bbsproj pro zálohu nebo sdílení.",
     "frankenImport": "Importuj Frankensound patch (.bbsfranken/.json), SoundFont (.sf2) nebo vlastní audio (.wav/.mp3/.ogg/.flac) přímo do komory STITCH.",
-    "frankenExportAudio": "Exportuj aktuální Frankensound zvuk jako patch (.bbsfranken), studio audio (.WAV / .MP3) nebo MIDI riff (.MID)."
+    "frankenExportAudio": "Exportuj aktuální Frankensound zvuk jako patch (.bbsfranken), studio audio (.WAV / .MP3) nebo MIDI riff (.MID).",
+    "settingsButton": "Otevře nastavení zvuku, výstupních zařízení, MIDI kontrolerů, transpozice, pluginů a záloh (zkratka Ctrl+,)."
   },
   "help": {
     "shortBtn": "Nápověda",
@@ -963,6 +964,90 @@
       "thrashLead": "Agresivní thrash metalové harmoniky",
       "crystalCave": "Krystalický jeskynní ambientní pluck",
       "lofiKit": "Zaprášená lo-fi bicí sada"
+    }
+  },
+  "settings": {
+    "shortBtn": "Nastavení",
+    "title": "Nastavení studia",
+    "subtitle": "Zvukový výstup, MIDI hardware, rozhraní, pluginy a záloha dat",
+    "tabs": {
+      "audio": "Zvuk (Audio)",
+      "midi": "MIDI & Hardware",
+      "ui": "Rozhraní & Jazyk",
+      "plugins": "Pluginy & Složky",
+      "data": "Data & Záloha"
+    },
+    "audio": {
+      "devicesTitle": "Zvukový výstup a mikrofon",
+      "refreshDevices": "Obnovit seznam",
+      "outputLabel": "Výstupní zařízení (reproduktory / sluchátka / zvukovka)",
+      "inputLabel": "Mikrofonní vstup (pro Mikrofonní Sampler)",
+      "systemDefault": "Výchozí systémové zařízení",
+      "testTone": "Test zvuku (C4)",
+      "outputUpdated": "Zvukový výstup byl přepnut.",
+      "sinkIdUnsupported": "Tento prohlížeč nepodporuje přímý výběr výstupního zařízení — použij nastavení zvuku ve Windows.",
+      "latencyModeLabel": "Režim audio výkonu a latence",
+      "latencyInteractive": "Nízká latence — živé hraní (doporučeno)",
+      "latencyBalanced": "Vyvážený — univerzální režim",
+      "latencyPlayback": "Stabilní — pro starší notebooky",
+      "openCalibration": "Spustit Tap test",
+      "concertPitch": "Ladění komorního A4",
+      "showBtNotice": "Zobrazovat upozornění na Bluetooth latenci",
+      "panicTitle": "Nouzové ztišení (MIDI / Audio PANIC)",
+      "panicDesc": "Okamžitě utiší všechny zaseknuté noty, sustain pedál i doprovodné smyčky.",
+      "panicBtn": "PANIC — Ztišit vše",
+      "panicDone": "Všechny tóny a smyčky byly okamžitě utišeny."
+    },
+    "midi": {
+      "devicesTitle": "Připojená MIDI zařízení",
+      "rescanBtn": "Znovu naskenovat MIDI",
+      "rescanDone": "Seznam MIDI zařízení byl aktualizován.",
+      "inputsLabel": "MIDI vstupy",
+      "outputsLabel": "MIDI výstupy (LED / zpětná vazba)",
+      "virtualBadge": "Virtuální",
+      "hardwareBadge": "USB Hardware",
+      "velocityCurve": "Citlivost úhozu (Velocity Curve)",
+      "curves": {
+        "linear": "Lineární (výchozí)",
+        "soft": "Měkká — snadnější silný úhoz",
+        "hard": "Tvrdá — jemnější kontrola piana",
+        "fixed100": "Pevná dynamika (fixní 100)"
+      },
+      "globalTranspose": "Globální transpozice",
+      "lpTestRgb": "Test Launchpad RGB",
+      "lpLiveMode": "Launchpad → Live Mode",
+      "lpTestSent": "Testovací RGB vlna odeslána na Launchpad Mini [MK3]!",
+      "lpLiveSent": "Launchpad Mini [MK3] přepnut zpět do Live Mode.",
+      "lpNotConnected": "Launchpad Mini [MK3] není připojen přes USB.",
+      "clearLearn": "Smazat MIDI Learn",
+      "learnCleared": "Všechna MIDI Learn mapování byla smazána."
+    },
+    "ui": {
+      "language": "Jazyk aplikace",
+      "showTooltips": "Zobrazovat bublinové nápovědy při najetí myší"
+    },
+    "plugins": {
+      "title": "Složky pro VST3 / CLAP & WAM2",
+      "summary": "Nalezeno modulů: {{count}} • Aktivních insert slotů: {{active}}",
+      "foldersLabel": "Skenované Windows plugin složky",
+      "scanDone": "Skenování pluginů dokončeno.",
+      "folderAdded": "Vlastní složka pluginů přidána a naskenována."
+    },
+    "data": {
+      "modeDesktop": "Nativní Windows Desktop (.EXE)",
+      "modeWeb": "Webová aplikace / PWA",
+      "backupTitle": "Kompletní záloha a obnova dat",
+      "backupDesc": "Exportuje nastavení, vlastní Frankensound patche, Studio projekty a postup do jednoho .json souboru.",
+      "exportBackup": "Exportovat zálohu (.json)",
+      "importBackup": "Importovat zálohu (.json)",
+      "backupExported": "Záloha byla vyexportována.",
+      "backupImported": "Záloha byla úspěšně obnovena!",
+      "backupInvalid": "Soubor není platnou zálohou BORKK'S BANGER STUDIO.",
+      "resetDefaults": "Obnovit výchozí nastavení",
+      "confirmReset": "Potvrdit obnovení výchozích hodnot",
+      "resetDone": "Nastavení bylo vráceno na výchozí hodnoty.",
+      "clearCache": "Vyčistit webovou cache (PWA)",
+      "cacheCleared": "Webová mezipaměť a Service Worker byly vyčištěny."
     }
   },
   "recovery": {

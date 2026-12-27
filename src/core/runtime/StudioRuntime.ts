@@ -72,6 +72,13 @@ import {
   HybridPluginHostAdapter,
   type NativeScannedPluginInfo,
 } from '../plugins/WebPluginHost';
+import {
+  DEFAULT_APP_SETTINGS,
+  enumerateMediaAudioDevices,
+  sanitizeAppSettings,
+  type AppSettings,
+  type MediaAudioDeviceOption,
+} from '../config/appSettings';
 import { createBbsPackBlob, parseBbsPackJson } from '../storage/bbsPack';
 import { SOUND_HUB_CATALOG } from '../storage/soundHubCatalog';
 import {
@@ -137,6 +144,8 @@ export interface StudioRuntimeSnapshot {
     params: PluginParameterInfo[];
   }>;
   license: LicenseSnapshot;
+  settings: AppSettings;
+  audioOutputSelectionSupported: boolean;
 }
 
 /**
@@ -183,6 +192,7 @@ export class StudioRuntime {
   private scannedPlugins: NativeScannedPluginInfo[] = [];
   private activeInsertPlugins: StudioRuntimeSnapshot['activeInsertPlugins'] = [];
   private autosaveDraft: { project: StudioProject; frankenPatch: FrankenPatch; savedAt: number } | null = null;
+  private settings: AppSettings = structuredClone(DEFAULT_APP_SETTINGS);
   private autosaveDirty = false;
   private autosaveTimer: ReturnType<typeof setInterval> | null = null;
   private sessionTimer: ReturnType<typeof setInterval> | null = null;
@@ -248,6 +258,7 @@ export class StudioRuntime {
     await this.loadStudioProjects();
     await this.loadInstalledSoundPacks();
     await this.loadAutosaveDraft();
+    await this.loadAppSettings();
     this.audio.applyFrankenPatch(this.activeFrankenPatch);
 
     this.cleanupFns.push(
@@ -369,6 +380,8 @@ export class StudioRuntime {
       pluginScanDirs: this.pluginHost.getCapabilities().scanDirectories,
       activeInsertPlugins: structuredClone(this.activeInsertPlugins),
       license: this.featureGate.getSnapshot(),
+      settings: structuredClone(this.settings),
+      audioOutputSelectionSupported: this.audio.isAudioOutputSelectionSupported(),
     };
   }
 
@@ -379,6 +392,9 @@ export class StudioRuntime {
   async unlockAudio(): Promise<boolean> {
     const ok = await this.audio.unlock();
     if (ok) {
+      if (this.settings.audioOutputDeviceId) {
+        void this.audio.setAudioOutputDevice(this.settings.audioOutputDeviceId);
+      }
       const masterBus = this.audio.getMasterInputNode();
       this.micSampler.connectToDestination(masterBus);
       this.studioEngine.attachAudioAndMidi(
@@ -1180,6 +1196,149 @@ export class StudioRuntime {
     this.autosaveDraft = null;
     await this.storage.remove('autosave', 'draft-v1');
     this.emitSnapshot();
+  }
+
+  private async loadAppSettings(): Promise<void> {
+    const stored = await this.storage.get<unknown>('settings', 'app-settings-v1');
+    this.settings = sanitizeAppSettings(stored);
+    this.applySettingsToCore();
+  }
+
+  private applySettingsToCore(): void {
+    this.audio.setConcertPitchHz(this.settings.concertPitchHz);
+    this.micSampler.setPreferredInputDeviceId(this.settings.audioInputDeviceId || null);
+    this.midiRouter.setVelocityCurve(this.settings.velocityCurve);
+    this.midiRouter.setGlobalTranspose(this.settings.globalTranspose);
+    this.midiRouter.setDisabledDeviceIds(this.settings.disabledMidiDeviceIds);
+    if (this.audio.isUnlocked() && this.settings.audioOutputDeviceId) {
+      void this.audio.setAudioOutputDevice(this.settings.audioOutputDeviceId);
+    }
+  }
+
+  async updateAppSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+    this.settings = sanitizeAppSettings({ ...this.settings, ...patch });
+    this.applySettingsToCore();
+    if (patch.audioOutputDeviceId !== undefined) {
+      await this.audio.setAudioOutputDevice(this.settings.audioOutputDeviceId);
+    }
+    await this.storage.set('settings', 'app-settings-v1', this.settings);
+    this.emitSnapshot();
+    return structuredClone(this.settings);
+  }
+
+  async resetAppSettings(): Promise<AppSettings> {
+    this.settings = structuredClone(DEFAULT_APP_SETTINGS);
+    this.applySettingsToCore();
+    await this.audio.setAudioOutputDevice('');
+    await this.storage.set('settings', 'app-settings-v1', this.settings);
+    this.emitSnapshot();
+    return structuredClone(this.settings);
+  }
+
+  async enumerateAudioDevices(): Promise<{
+    outputs: MediaAudioDeviceOption[];
+    inputs: MediaAudioDeviceOption[];
+    sinkIdSupported: boolean;
+  }> {
+    const { outputs, inputs } = await enumerateMediaAudioDevices();
+    return {
+      outputs,
+      inputs,
+      sinkIdSupported: this.audio.isAudioOutputSelectionSupported(),
+    };
+  }
+
+  async setMidiDeviceEnabled(deviceId: string, enabled: boolean): Promise<void> {
+    this.midiRouter.setDeviceEnabled(deviceId, enabled);
+    const disabled = this.midiRouter.getDisabledDeviceIds();
+    this.settings = { ...this.settings, disabledMidiDeviceIds: disabled };
+    await this.storage.set('settings', 'app-settings-v1', this.settings);
+    this.emitSnapshot();
+  }
+
+  async rescanMidiDevices(): Promise<void> {
+    await this.midiRouter.rescanAdapters();
+    this.emitSnapshot();
+  }
+
+  clearAllMidiLearnMappings(): void {
+    this.midiRouter.clearAllMidiLearnMappings();
+    this.emitSnapshot();
+  }
+
+  testLaunchpadRgb(): boolean {
+    return this.midiRouter.triggerLaunchpadCelebration('BBS TEST!', { r: 0, g: 120, b: 127 });
+  }
+
+  resetLaunchpadLiveMode(): boolean {
+    return this.midiRouter.resetLaunchpadLiveMode();
+  }
+
+  panicSilenceAll(): void {
+    this.activeNotes.clear();
+    this.activeNoteVelocities.clear();
+    this.oneFingerHeldMap.clear();
+    this.sustainDown = false;
+    this.studioEngine.stop();
+    this.audio.panicSilenceAll();
+    this.emitSnapshot();
+  }
+
+  async playAudioTestTone(): Promise<void> {
+    if (!this.audio.isUnlocked()) {
+      await this.unlockAudio();
+    }
+    await this.audio.playAudioTestTone();
+  }
+
+  exportFullBackupJson(): Blob {
+    const payload = {
+      format: 'bbs-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings: this.settings,
+      userFrankenPatches: this.userFrankenPatches,
+      savedStudioProjects: this.savedStudioProjects,
+      gamification: this.gamification,
+    };
+    return new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  }
+
+  async importFullBackupJson(text: string): Promise<boolean> {
+    try {
+      const raw = JSON.parse(text) as Record<string, unknown>;
+      if (!raw || raw.format !== 'bbs-backup') return false;
+      if (raw.settings) {
+        await this.updateAppSettings(sanitizeAppSettings(raw.settings));
+      }
+      if (Array.isArray(raw.userFrankenPatches)) {
+        this.userFrankenPatches = raw.userFrankenPatches as FrankenPatch[];
+        await this.storage.set('franken-patches', 'my-sounds-v1', this.userFrankenPatches);
+      }
+      if (Array.isArray(raw.savedStudioProjects) && raw.savedStudioProjects.length > 0) {
+        this.savedStudioProjects = raw.savedStudioProjects as StudioProject[];
+        await this.storage.set('studio-projects', 'projects-v1', this.savedStudioProjects);
+      }
+      this.emitSnapshot();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async clearWebPwaCache(): Promise<number> {
+    let cleared = 0;
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      const keys = await window.caches.keys();
+      for (const k of keys) {
+        if (await window.caches.delete(k)) cleared += 1;
+      }
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+    return cleared;
   }
 
   private async loadAutosaveDraft(): Promise<void> {

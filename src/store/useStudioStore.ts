@@ -9,6 +9,7 @@ import type {
   JamLoopDefinition,
 } from '../core/audio/types';
 import type { ScaleId } from '../core/audio/musicTheory';
+import type { AppSettings, MediaAudioDeviceOption } from '../core/config/appSettings';
 import type { FrankenChassisId, FrankenKnobPath, FrankenPatch } from '../core/frankensound/types';
 import type { SkillBranchId } from '../core/gamification/gamificationEngine';
 import type { FeatureKey } from '../core/licensing/FeatureGate';
@@ -56,6 +57,24 @@ interface StudioStoreState {
   setSelectedScale: (scale: ScaleId) => void;
   setMidiMonitorOpen: (open: boolean) => void;
   dismissBluetoothNotice: () => void;
+  setBluetoothNoticeDismissed: (dismissed: boolean) => void;
+  updateAppSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+  resetAppSettings: () => Promise<AppSettings>;
+  enumerateAudioDevices: () => Promise<{
+    outputs: MediaAudioDeviceOption[];
+    inputs: MediaAudioDeviceOption[];
+    sinkIdSupported: boolean;
+  }>;
+  setMidiDeviceEnabled: (deviceId: string, enabled: boolean) => Promise<void>;
+  rescanMidiDevices: () => Promise<void>;
+  clearAllMidiLearnMappings: () => void;
+  testLaunchpadRgb: () => boolean;
+  resetLaunchpadLiveMode: () => boolean;
+  panicSilenceAll: () => void;
+  playAudioTestTone: () => Promise<void>;
+  exportFullBackupJson: () => Blob;
+  importFullBackupJson: (text: string) => Promise<boolean>;
+  clearWebPwaCache: () => Promise<number>;
   toggleFavoritePreset: (presetId: string) => void;
   setOneFingerMode: (mode: OneFingerChordMode) => void;
   startDrumPadLearn: (kind: DrumPadKind) => void;
@@ -258,6 +277,34 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     }
     set({ bluetoothNoticeDismissed: true });
   },
+
+  setBluetoothNoticeDismissed: (dismissed) => {
+    try {
+      if (dismissed) {
+        window.localStorage.setItem(BT_NOTICE_STORAGE_KEY, '1');
+      } else {
+        window.localStorage.removeItem(BT_NOTICE_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    set({ bluetoothNoticeDismissed: dismissed });
+  },
+
+  updateAppSettings: (patch) => getStudioRuntime().updateAppSettings(patch),
+  resetAppSettings: () => getStudioRuntime().resetAppSettings(),
+  enumerateAudioDevices: () => getStudioRuntime().enumerateAudioDevices(),
+  setMidiDeviceEnabled: (deviceId, enabled) =>
+    getStudioRuntime().setMidiDeviceEnabled(deviceId, enabled),
+  rescanMidiDevices: () => getStudioRuntime().rescanMidiDevices(),
+  clearAllMidiLearnMappings: () => getStudioRuntime().clearAllMidiLearnMappings(),
+  testLaunchpadRgb: () => getStudioRuntime().testLaunchpadRgb(),
+  resetLaunchpadLiveMode: () => getStudioRuntime().resetLaunchpadLiveMode(),
+  panicSilenceAll: () => getStudioRuntime().panicSilenceAll(),
+  playAudioTestTone: () => getStudioRuntime().playAudioTestTone(),
+  exportFullBackupJson: () => getStudioRuntime().exportFullBackupJson(),
+  importFullBackupJson: (text) => getStudioRuntime().importFullBackupJson(text),
+  clearWebPwaCache: () => getStudioRuntime().clearWebPwaCache(),
 
   toggleFavoritePreset: (presetId) => {
     const cur = get().favoritePresetIds;
