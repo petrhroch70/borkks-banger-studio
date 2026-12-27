@@ -253,13 +253,13 @@ export function PlayView() {
                 <input
                   type="range"
                   min={0}
-                  max={1}
+                  max={1.5}
                   step={0.01}
                   value={snap.masterVolume}
                   onChange={(e) => setMasterVolume(Number(e.target.value))}
                   className="w-16 accent-cyan-400"
                 />
-                <span className="w-7 text-right font-mono text-[10px] text-zinc-300">
+                <span className="w-8 text-right font-mono text-[10px] text-zinc-300">
                   {Math.round(snap.masterVolume * 100)}%
                 </span>
               </div>

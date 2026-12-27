@@ -46,7 +46,7 @@ interface DrumVoiceBank {
  * 2-layer snare body+snap + punchy sub/rock kick). Routed before Tone.Limiter(-1).
  */
 function createDrumVoiceBank(): DrumVoiceBank {
-  const output = new Tone.Gain(0.95);
+  const output = new Tone.Gain(1.35);
 
   const kick = new Tone.MembraneSynth({
     pitchDecay: 0.045,
@@ -206,7 +206,7 @@ export class AudioEngine {
   private activePreset: AudioPresetDefinition;
   private pendingFrankenPatch: FrankenPatch | null = null;
   private pendingCustomSample: AudioBuffer | null = null;
-  private masterVolume = 0.95;
+  private masterVolume = 1.0;
   private concertPitchHz = 440;
   private pitchBend = 0; // -1..+1 (±2 semitones)
   private modWheel = 0; // 0..1
@@ -923,10 +923,10 @@ export class AudioEngine {
   }
 
   setMasterVolume(value01: number): void {
-    this.masterVolume = Math.max(0, Math.min(1, value01));
+    this.masterVolume = Math.max(0, Math.min(1.5, value01));
     if (this.masterGain) {
-      // Scale cleanly up to +3.2 dB (1.45x) before protective Tone.Limiter(-1) for punchy laptop speakers
-      this.masterGain.gain.rampTo(this.masterVolume * 1.45, 0.03);
+      // Scale cleanly up to +6 dB at 100% (and up to +9.5 dB at 150%) before protective Tone.Limiter(-1)
+      this.masterGain.gain.rampTo(this.masterVolume * 2.0, 0.03);
     }
   }
 
@@ -1118,7 +1118,7 @@ export class AudioEngine {
     this.spectrumAnalyser = new Tone.Analyser('fft', 32);
     this.masterLimiter.connect(this.spectrumAnalyser);
 
-    this.masterGain = new Tone.Gain(this.masterVolume * 1.45).connect(this.masterLimiter);
+    this.masterGain = new Tone.Gain(this.masterVolume * 2.0).connect(this.masterLimiter);
     this.insertChainConnected = false;
     this.fxRack = new FxRack();
     this.fxRack.output.connect(this.masterGain);

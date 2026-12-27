@@ -368,7 +368,7 @@ export function SettingsModal({ open, onClose, onOpenCalibration }: SettingsModa
                       <input
                         type="range"
                         min={0}
-                        max={1}
+                        max={1.5}
                         step={0.01}
                         value={snap.masterVolume}
                         onChange={(e) => setMasterVolume(Number(e.target.value))}
