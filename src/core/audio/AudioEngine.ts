@@ -201,11 +201,12 @@ export class AudioEngine {
   private drumBank: DrumVoiceBank | null = null;
 
   private unlocked = false;
+  private contextConfigured = false;
   private playVoiceMode: 'preset' | 'franken' | 'sf2' = 'preset';
   private activePreset: AudioPresetDefinition;
   private pendingFrankenPatch: FrankenPatch | null = null;
   private pendingCustomSample: AudioBuffer | null = null;
-  private masterVolume = 0.82;
+  private masterVolume = 0.78;
   private concertPitchHz = 440;
   private pitchBend = 0; // -1..+1 (±2 semitones)
   private modWheel = 0; // 0..1
@@ -227,6 +228,16 @@ export class AudioEngine {
 
   /** Must be called from a user gesture (click / keydown) to unlock Web Audio safely. */
   async unlock(): Promise<boolean> {
+    if (!this.contextConfigured) {
+      this.contextConfigured = true;
+      try {
+        // Use 'balanced' buffer size (~12-18ms) instead of aggressive 128-sample 'interactive'
+        // to eliminate audio buffer underrun crackles on Windows laptops & browser tabs!
+        Tone.setContext(new Tone.Context({ latencyHint: 'balanced', lookAhead: 0.04 }));
+      } catch {
+        // Ignore if context already started
+      }
+    }
     await Tone.start();
     if (Tone.getContext().state !== 'running') {
       await Tone.getContext().resume();
@@ -234,11 +245,16 @@ export class AudioEngine {
     this.ensureGraph();
     this.unlocked = Tone.getContext().state === 'running';
     if (this.unlocked) {
-      // Immediately preload bundled real studio drums, Salamander Concert Grand & active HD instrument
-      void this.hdSamples.loadRealDrums();
-      void this.hdSamples.ensureInstrumentKeyLoaded('acoustic_grand_piano', 'hd-splendid-grand');
+      // Preload active HD instrument first so audio thread stays calm & crackle-free, then real drums
       if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
-        void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
+        void this.hdSamples
+          .ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig)
+          .then(() => {
+            void this.hdSamples.loadRealDrums();
+          });
+      } else {
+        void this.hdSamples.loadRealDrums();
+        void this.hdSamples.ensureInstrumentKeyLoaded('acoustic_grand_piano', 'hd-splendid-grand');
       }
     }
     return this.unlocked;
@@ -350,10 +366,13 @@ export class AudioEngine {
     this.ensureGraph();
     const vel = Math.max(0.06, Math.min(1, velocity01));
 
-    if (instrumentId === 'franken-active' && this.frankenSynth) {
-      this.frankenSynth.noteOn(midiNote, vel);
-      window.setTimeout(() => this.frankenSynth?.noteOff(midiNote), Math.max(70, durationSec * 1000));
-      return true;
+    if (instrumentId === 'franken-active') {
+      const franken = this.ensureFrankenSynth();
+      if (franken) {
+        franken.noteOn(midiNote, vel);
+        window.setTimeout(() => franken.noteOff(midiNote), Math.max(70, durationSec * 1000));
+        return true;
+      }
     }
 
     const userSmp = this.userAudioSamplers.get(instrumentId);
@@ -474,6 +493,13 @@ export class AudioEngine {
   playCalibrationPulse(): void {
     if (!this.unlocked) return;
     this.ensureGraph();
+    if (!this.fxSynth && this.masterGain) {
+      this.fxSynth = new Tone.Synth({
+        oscillator: { type: 'triangle' },
+        envelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.08 },
+        volume: -8,
+      }).connect(this.masterGain);
+    }
     this.fxSynth?.triggerAttackRelease('C6', '32n', Tone.now(), 0.75);
   }
 
@@ -501,39 +527,40 @@ export class AudioEngine {
     if (this.hdSamples.triggerRealDrum(kind, vel, kitFolder)) {
       return;
     }
-    if (!this.drumBank) return;
+    const drumBank = this.ensureDrumBank();
+    if (!drumBank) return;
     const now = Tone.now();
 
     switch (kind) {
       case 'kick':
-        this.drumBank.kick.triggerAttackRelease('C1', '8n', now, vel);
+        drumBank.kick.triggerAttackRelease('C1', '8n', now, vel);
         break;
       case 'sub808':
-        this.drumBank.sub808.triggerAttackRelease('E1', '4n', now, vel);
+        drumBank.sub808.triggerAttackRelease('E1', '4n', now, vel);
         break;
       case 'snare':
-        this.drumBank.snareBody.triggerAttackRelease('E3', '16n', now, vel * 0.85);
-        this.drumBank.snareNoise.triggerAttackRelease('16n', now, vel);
+        drumBank.snareBody.triggerAttackRelease('E3', '16n', now, vel * 0.85);
+        drumBank.snareNoise.triggerAttackRelease('16n', now, vel);
         break;
       case 'hihatClosed':
-        this.drumBank.hihatClosed.triggerAttackRelease('32n', now, vel * 0.85);
+        drumBank.hihatClosed.triggerAttackRelease('32n', now, vel * 0.85);
         break;
       case 'hihatOpen':
-        this.drumBank.hihatOpen.triggerAttackRelease('8n', now, vel * 0.85);
+        drumBank.hihatOpen.triggerAttackRelease('8n', now, vel * 0.85);
         break;
       case 'tomLow':
-        this.drumBank.tomLow.triggerAttackRelease('G1', '8n', now, vel);
+        drumBank.tomLow.triggerAttackRelease('G1', '8n', now, vel);
         break;
       case 'tomHigh':
-        this.drumBank.tomHigh.triggerAttackRelease('D2', '8n', now, vel);
+        drumBank.tomHigh.triggerAttackRelease('D2', '8n', now, vel);
         break;
       case 'crash':
-        this.drumBank.crashNoise.triggerAttackRelease('2n', now, vel * 0.85);
-        this.drumBank.crashTone.triggerAttackRelease('C5', '4n', now, vel * 0.45);
+        drumBank.crashNoise.triggerAttackRelease('2n', now, vel * 0.85);
+        drumBank.crashTone.triggerAttackRelease('C5', '4n', now, vel * 0.45);
         break;
       case 'ride':
-        this.drumBank.rideTone.triggerAttackRelease('G5', '8n', now, vel * 0.7);
-        this.drumBank.hihatClosed.triggerAttackRelease('16n', now, vel * 0.4);
+        drumBank.rideTone.triggerAttackRelease('G5', '8n', now, vel * 0.7);
+        drumBank.hihatClosed.triggerAttackRelease('16n', now, vel * 0.4);
         break;
     }
   }
@@ -698,17 +725,27 @@ export class AudioEngine {
     }
   }
 
-  /** Expose master audio stream (post-limiter) for Banger Reels video capture and WAV recording. */
+  /** Expose master audio stream (post-limiter) lazily ONLY when recording Banger Reels video. */
   getMasterAudioStream(): MediaStream | null {
     this.ensureGraph();
+    if (!this.mediaStreamDest && this.masterLimiter) {
+      const rawCtx = Tone.getContext().rawContext;
+      if ('createMediaStreamDestination' in rawCtx) {
+        this.mediaStreamDest = (rawCtx as AudioContext).createMediaStreamDestination();
+        this.masterLimiter.connect(this.mediaStreamDest);
+      }
+    }
     return this.mediaStreamDest?.stream ?? null;
   }
 
-  /** Returns normalized time-domain waveform samples (-1..+1) for the 60 FPS oscilloscope. */
+  /** Returns normalized time-domain waveform samples (-1..+1) lazily for the 60 FPS oscilloscope. */
   getWaveformSamples(): number[] {
-    if (!this.waveformAnalyser || !this.unlocked) {
-      return [];
+    if (!this.unlocked) return [];
+    if (!this.waveformAnalyser && this.masterLimiter) {
+      this.waveformAnalyser = new Tone.Analyser('waveform', 256);
+      this.masterLimiter.connect(this.waveformAnalyser);
     }
+    if (!this.waveformAnalyser) return [];
     const raw = this.waveformAnalyser.getValue();
     if (!(raw instanceof Float32Array)) return [];
     return Array.from(raw);
@@ -742,7 +779,7 @@ export class AudioEngine {
     this.sustainedNotes.delete(midiNote);
 
     if (this.playVoiceMode === 'franken') {
-      this.frankenSynth?.noteOn(midiNote, safeVel);
+      this.ensureFrankenSynth()?.noteOn(midiNote, safeVel);
       return;
     }
 
@@ -785,8 +822,10 @@ export class AudioEngine {
 
     const freq = midiToFrequency(midiNote);
     if (this.activePreset.engine === 'fm') {
+      this.ensureFallbackSynths();
       this.fmSynth?.triggerAttack(freq, Tone.now(), safeVel);
     } else {
+      this.ensureFallbackSynths();
       this.standardSynth?.triggerAttack(freq, Tone.now(), safeVel);
     }
   }
@@ -965,29 +1004,29 @@ export class AudioEngine {
   }
 
   setJamLoop(loopId: string): { loopId: string; bpm: number } {
-    this.ensureGraph();
-    this.jamCompanion!.setLoop(loopId);
+    const jam = this.ensureJamCompanion();
+    jam.setLoop(loopId);
     return {
-      loopId: this.jamCompanion!.getActiveLoopId(),
-      bpm: this.jamCompanion!.getBpm(),
+      loopId: jam.getActiveLoopId(),
+      bpm: jam.getBpm(),
     };
   }
 
   setJamBpm(bpm: number): number {
-    this.ensureGraph();
-    this.jamCompanion!.setBpm(bpm);
-    return this.jamCompanion!.getBpm();
+    const jam = this.ensureJamCompanion();
+    jam.setBpm(bpm);
+    return jam.getBpm();
   }
 
   async toggleJam(): Promise<boolean> {
     if (!this.unlocked) {
       await this.unlock();
     }
-    this.ensureGraph();
+    const jam = this.ensureJamCompanion();
     // Preload real MusyngKite electric pick bass & studio drums so Jam Companion sounds realistic!
     void this.hdSamples.loadRealDrums();
     void this.hdSamples.ensureInstrumentKeyLoaded('electric_bass_pick', 'hd-pick-bass');
-    return this.jamCompanion!.toggle();
+    return jam.toggle();
   }
 
   stopJam(): void {
@@ -999,8 +1038,7 @@ export class AudioEngine {
   }
 
   onJamStep(listener: (step: number) => void): () => void {
-    this.ensureGraph();
-    return this.jamCompanion!.onStep(listener);
+    return this.ensureJamCompanion().onStep(listener);
   }
 
   async loadSoundFont(fileName: string, buffer: ArrayBuffer): Promise<SoundFontMetadata> {
@@ -1071,40 +1109,60 @@ export class AudioEngine {
   private ensureGraph(): void {
     if (this.masterLimiter) return;
 
-    // Mandatory hearing protection: pure transparent masterGain -> Tone.Limiter(-1) -> destination!
-    // ZERO EQ3 MultibandSplit phase coloration, ZERO idle BitCrusher/AutoWah/Compressor pumping!
+    // Ultra-lightweight, zero-crackle audiophile master path:
+    // HdSampleEngine -> True-Bypass FxRack -> masterGain -> Tone.Limiter(-1) -> Destination!
+    // Heavy sub-engines (FrankenSynth, JamCompanion, DrumBank, MediaStreamDest, WaveformAnalyser)
+    // are instantiated LAZILY only when used so the browser audio thread stays 100% glitch-free!
     this.masterLimiter = new Tone.Limiter(-1).toDestination();
     this.spectrumAnalyser = new Tone.Analyser('fft', 32);
-    this.waveformAnalyser = new Tone.Analyser('waveform', 256);
     this.masterLimiter.connect(this.spectrumAnalyser);
-    this.masterLimiter.connect(this.waveformAnalyser);
-
-    const rawCtx = Tone.getContext().rawContext;
-    if ('createMediaStreamDestination' in rawCtx) {
-      this.mediaStreamDest = (rawCtx as AudioContext).createMediaStreamDestination();
-      this.masterLimiter.connect(this.mediaStreamDest);
-    }
 
     this.masterGain = new Tone.Gain(this.masterVolume).connect(this.masterLimiter);
     this.insertChainConnected = false;
     this.fxRack = new FxRack();
     this.fxRack.output.connect(this.masterGain);
 
-    // Attach audiophile native Web Audio HD Multi-Sample Engine directly into True-Bypass FxRack -> Limiter(-1)
     this.hdSamples.attach(this.fxRack.input);
+  }
 
-    this.frankenSynth = new FrankenSynthEngine(this.pendingFrankenPatch ?? undefined);
-    this.frankenSynth.output.connect(this.masterGain);
-    if (this.pendingCustomSample) {
-      this.frankenSynth.setCustomSampleBuffer(this.pendingCustomSample);
+  private ensureFrankenSynth(): FrankenSynthEngine | null {
+    this.ensureGraph();
+    if (!this.frankenSynth && this.masterGain) {
+      this.frankenSynth = new FrankenSynthEngine(this.pendingFrankenPatch ?? undefined);
+      this.frankenSynth.output.connect(this.masterGain);
+      if (this.pendingCustomSample) {
+        this.frankenSynth.setCustomSampleBuffer(this.pendingCustomSample);
+      }
     }
+    return this.frankenSynth;
+  }
 
-    this.auxSynth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'triangle' },
-      envelope: { attack: 0.008, decay: 0.35, sustain: 0.35, release: 0.4 },
-      volume: -9,
-    }).connect(this.masterGain);
-    this.auxSynth.maxPolyphony = 12;
+  private ensureJamCompanion(): JamCompanion {
+    this.ensureGraph();
+    if (!this.jamCompanion && this.masterGain) {
+      this.jamCompanion = new JamCompanion();
+      this.jamCompanion.output.connect(this.masterGain);
+      this.jamCompanion.setRealTriggers({
+        onDrumHit: (kind, vel) => this.hdSamples.triggerRealDrum(kind, vel, 'lm2'),
+        onBassNote: (midi, durSec, vel) =>
+          this.hdSamples.triggerKeyNoteDuration('electric_bass_pick', midi, vel, durSec),
+      });
+    }
+    return this.jamCompanion!;
+  }
+
+  private ensureDrumBank(): DrumVoiceBank | null {
+    this.ensureGraph();
+    if (!this.drumBank && this.fxRack) {
+      this.drumBank = createDrumVoiceBank();
+      this.drumBank.output.connect(this.fxRack.input);
+    }
+    return this.drumBank;
+  }
+
+  private ensureFallbackSynths(): void {
+    this.ensureGraph();
+    if (this.standardSynth || !this.fxRack) return;
 
     this.presetFilter = new Tone.Filter({
       type: 'lowpass',
@@ -1126,23 +1184,6 @@ export class AudioEngine {
     });
     this.fmSynth.maxPolyphony = 10;
     this.fmSynth.connect(this.presetFilter);
-
-    this.drumBank = createDrumVoiceBank();
-    this.drumBank.output.connect(this.fxRack.input);
-
-    this.fxSynth = new Tone.Synth({
-      oscillator: { type: 'sawtooth' },
-      envelope: { attack: 0.005, decay: 0.25, sustain: 0.5, release: 0.2 },
-      volume: -8,
-    }).connect(this.masterGain);
-
-    this.jamCompanion = new JamCompanion();
-    this.jamCompanion.output.connect(this.masterGain);
-    this.jamCompanion.setRealTriggers({
-      onDrumHit: (kind, vel) => this.hdSamples.triggerRealDrum(kind, vel, 'lm2'),
-      onBassNote: (midi, durSec, vel) =>
-        this.hdSamples.triggerKeyNoteDuration('electric_bass_pick', midi, vel, durSec),
-    });
 
     this.applyActivePresetToGraph();
   }
@@ -1177,7 +1218,6 @@ export class AudioEngine {
   }
 
   private triggerDrumNote(midiNote: number, velocity: number): void {
-    if (!this.drumBank) return;
     const pads = this.activePreset.drumPads ?? [];
     const exact = pads.find((p) => p.note === midiNote);
     const fallbackPad: DrumPadSpec | undefined =
