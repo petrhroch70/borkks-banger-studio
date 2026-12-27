@@ -68,6 +68,31 @@ export function base64DataUriToArrayBuffer(dataUri: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+const SALAMANDER_NOTES: Readonly<Record<string, string>> = {
+  A1: '/samples/salamander/A1.mp3',
+  C2: '/samples/salamander/C2.mp3',
+  'D#2': '/samples/salamander/Ds2.mp3',
+  'F#2': '/samples/salamander/Fs2.mp3',
+  A2: '/samples/salamander/A2.mp3',
+  C3: '/samples/salamander/C3.mp3',
+  'D#3': '/samples/salamander/Ds3.mp3',
+  'F#3': '/samples/salamander/Fs3.mp3',
+  A3: '/samples/salamander/A3.mp3',
+  C4: '/samples/salamander/C4.mp3',
+  'D#4': '/samples/salamander/Ds4.mp3',
+  'F#4': '/samples/salamander/Fs4.mp3',
+  A4: '/samples/salamander/A4.mp3',
+  C5: '/samples/salamander/C5.mp3',
+  'D#5': '/samples/salamander/Ds5.mp3',
+  'F#5': '/samples/salamander/Fs5.mp3',
+  A5: '/samples/salamander/A5.mp3',
+  C6: '/samples/salamander/C6.mp3',
+  'D#6': '/samples/salamander/Ds6.mp3',
+  'F#6': '/samples/salamander/Fs6.mp3',
+  A6: '/samples/salamander/A6.mp3',
+  C7: '/samples/salamander/C7.mp3',
+};
+
 const DRUM_KINDS: ReadonlyArray<DrumPadSpec['kind'] | 'sub808'> = [
   'kick',
   'snare',
@@ -219,27 +244,44 @@ export class HdSampleEngine {
 
     const loadTask = (async (): Promise<boolean> => {
       try {
-        const res = await fetch(`/samples/sf/${cacheKey}-mp3.js`);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} loading /samples/sf/${cacheKey}-mp3.js`);
-        }
-        const jsText = await res.text();
-        const noteDataUris = parseMidiJsSoundfont(jsText);
-
         const ctx = Tone.getContext();
         const decodedUrls: Record<string, Tone.ToneAudioBuffer> = {};
+        const isSalamander = cacheKey === 'acoustic_grand_piano';
 
-        await Promise.all(
-          Object.entries(noteDataUris).map(async ([noteName, dataUri]) => {
-            try {
-              const arrayBuf = base64DataUriToArrayBuffer(dataUri);
-              const audioBuf = await ctx.decodeAudioData(arrayBuf);
-              decodedUrls[noteName] = new Tone.ToneAudioBuffer(audioBuf);
-            } catch {
-              // Skip any single note decode error without failing the instrument
-            }
-          })
-        );
+        if (isSalamander) {
+          await Promise.all(
+            Object.entries(SALAMANDER_NOTES).map(async ([noteName, url]) => {
+              try {
+                const res = await fetch(url);
+                if (!res.ok) return;
+                const arrayBuf = await res.arrayBuffer();
+                const audioBuf = await ctx.decodeAudioData(arrayBuf);
+                decodedUrls[noteName] = new Tone.ToneAudioBuffer(audioBuf);
+              } catch {
+                // Skip individual note decode failure
+              }
+            })
+          );
+        } else {
+          const res = await fetch(`/samples/sf/${cacheKey}-mp3.js`);
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} loading /samples/sf/${cacheKey}-mp3.js`);
+          }
+          const jsText = await res.text();
+          const noteDataUris = parseMidiJsSoundfont(jsText);
+
+          await Promise.all(
+            Object.entries(noteDataUris).map(async ([noteName, dataUri]) => {
+              try {
+                const arrayBuf = base64DataUriToArrayBuffer(dataUri);
+                const audioBuf = await ctx.decodeAudioData(arrayBuf);
+                decodedUrls[noteName] = new Tone.ToneAudioBuffer(audioBuf);
+              } catch {
+                // Skip any single note decode error without failing the instrument
+              }
+            })
+          );
+        }
 
         if (Object.keys(decodedUrls).length === 0) {
           throw new Error(`No audio buffers decoded for ${cacheKey}`);
@@ -259,8 +301,8 @@ export class HdSampleEngine {
 
         const sampler = new Tone.Sampler({
           urls: decodedUrls,
-          release: 0.45,
-          volume: 2,
+          release: isSalamander ? 0.75 : 0.45,
+          volume: isSalamander ? 3 : 2,
         }).connect(this.destination!);
 
         this.cache.set(cacheKey, sampler);

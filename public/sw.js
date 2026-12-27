@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bbs-pwa-v1';
+const CACHE_NAME = 'bbs-pwa-v2';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/bbs-icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -22,29 +22,16 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match('/index.html'))
-    );
-    return;
-  }
-
+  // Network-first so updates always appear immediately; fall back to cache when offline.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
+    fetch(req)
+      .then((res) => {
         if (res.ok && req.url.startsWith(self.location.origin)) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(req, copy));
         }
         return res;
-      });
-    })
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('/index.html')))
   );
 });

@@ -1,6 +1,10 @@
 import {
   Check,
+  Download,
+  FileAudio,
+  FileCode2,
   Info,
+  Music2,
   Play,
   Radio,
   Redo2,
@@ -10,6 +14,7 @@ import {
   Square,
   Trash2,
   Undo2,
+  Upload,
   Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -29,6 +34,7 @@ import {
   type StitchLayerBType,
   type StitchLfoTarget,
 } from '../../core/frankensound/types';
+import { saveBinaryFile } from '../../core/storage/TauriStorageAdapter';
 import { downloadPatchCardPng } from '../../core/viral/patchCard';
 import { useProfileStore } from '../../store/useProfileStore';
 import { useStudioStore } from '../../store/useStudioStore';
@@ -93,8 +99,11 @@ export function FrankensoundView() {
   const [patchNameInput, setPatchNameInput] = useState('');
   const [saveFeedback, setSaveFeedback] = useState(false);
   const [shareFeedback, setShareFeedback] = useState(false);
+  const [renderingAudio, setRenderingAudio] = useState<'wav' | 'mp3' | null>(null);
+  const [ioStatus, setIoStatus] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [testRiffPlaying, setTestRiffPlaying] = useState(false);
   const riffNoteRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const factoryPatches = useStudioStore((s) => s.factoryFrankenPatches);
   const snap = useStudioStore((s) => s.snapshot);
@@ -111,6 +120,15 @@ export function FrankensoundView() {
   const deleteUserFrankenPatch = useStudioStore((s) => s.deleteUserFrankenPatch);
   const toggleMidiLearn = useStudioStore((s) => s.toggleMidiLearn);
   const toggleLaunchpadFrankenFaders = useStudioStore((s) => s.toggleLaunchpadFrankenFaders);
+  const exportCurrentFrankenJson = useStudioStore((s) => s.exportCurrentFrankenJson);
+  const exportCurrentFrankenMidi = useStudioStore((s) => s.exportCurrentFrankenMidi);
+  const exportCurrentFrankenWav = useStudioStore((s) => s.exportCurrentFrankenWav);
+  const exportCurrentFrankenMp3 = useStudioStore((s) => s.exportCurrentFrankenMp3);
+  const importFrankenPatchText = useStudioStore((s) => s.importFrankenPatchText);
+  const importAudioSampleIntoFrankenStitch = useStudioStore(
+    (s) => s.importAudioSampleIntoFrankenStitch
+  );
+  const loadSoundFont = useStudioStore((s) => s.loadSoundFont);
   const noteOn = useStudioStore((s) => s.noteOn);
   const noteOff = useStudioStore((s) => s.noteOff);
 
@@ -191,6 +209,15 @@ export function FrankensoundView() {
     window.setTimeout(() => setSaveFeedback(false), 1500);
   };
 
+  const patchSlug = patch.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'franken-patch';
+
+  const showIoStatus = (kind: 'ok' | 'err', msg: string) => {
+    setIoStatus({ kind, msg });
+    window.setTimeout(() => {
+      setIoStatus((cur) => (cur?.msg === msg ? null : cur));
+    }, 4500);
+  };
+
   const handleShareCard = async () => {
     const shareUrl = downloadPatchCardPng(patch, activeProfile.studioTitle);
     try {
@@ -202,6 +229,79 @@ export function FrankensoundView() {
     }
     setShareFeedback(true);
     window.setTimeout(() => setShareFeedback(false), 2000);
+  };
+
+  const handleExportJson = async () => {
+    const blob = exportCurrentFrankenJson();
+    await saveBinaryFile(`${patchSlug}.bbsfranken`, blob);
+  };
+
+  const handleExportMidi = async () => {
+    const blob = exportCurrentFrankenMidi();
+    await saveBinaryFile(`${patchSlug}.mid`, blob);
+  };
+
+  const handleExportWav = async () => {
+    setRenderingAudio('wav');
+    try {
+      const blob = await exportCurrentFrankenWav('riff');
+      await saveBinaryFile(`${patchSlug}.wav`, blob);
+    } finally {
+      setRenderingAudio(null);
+    }
+  };
+
+  const handleExportMp3 = async () => {
+    setRenderingAudio('mp3');
+    try {
+      const blob = await exportCurrentFrankenMp3('riff');
+      await saveBinaryFile(`${patchSlug}.mp3`, blob);
+    } finally {
+      setRenderingAudio(null);
+    }
+  };
+
+  const handleImportFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    for (const file of Array.from(files)) {
+      const lower = file.name.toLowerCase();
+      try {
+        if (lower.endsWith('.bbsfranken') || lower.endsWith('.json')) {
+          const text = await file.text();
+          const loaded = importFrankenPatchText(text);
+          if (loaded) {
+            showIoStatus('ok', t('franken.importSuccess', { name: loaded.name }));
+          } else {
+            showIoStatus('err', t('franken.importError', { name: file.name }));
+          }
+        } else if (lower.endsWith('.sf2')) {
+          const buf = await file.arrayBuffer();
+          const res = await loadSoundFont(file.name, buf);
+          showIoStatus(
+            res.isValidSf2 ? 'ok' : 'err',
+            res.isValidSf2
+              ? t('soundhub.sf2Loaded', { name: res.bankName })
+              : t('soundhub.sf2Invalid')
+          );
+        } else if (
+          file.type.startsWith('audio/') ||
+          /\.(wav|mp3|ogg|flac|m4a|aac|webm)$/i.test(lower)
+        ) {
+          const buf = await file.arrayBuffer();
+          const ok = await importAudioSampleIntoFrankenStitch(file.name, buf);
+          showIoStatus(
+            ok ? 'ok' : 'err',
+            ok
+              ? t('franken.importSuccess', { name: file.name })
+              : t('franken.importError', { name: file.name })
+          );
+        } else {
+          showIoStatus('err', t('franken.importError', { name: file.name }));
+        }
+      } catch {
+        showIoStatus('err', t('franken.importError', { name: file.name }));
+      }
+    }
   };
 
   const renderLabKnob = (
@@ -362,8 +462,82 @@ export function FrankensoundView() {
               <span>{shareFeedback ? t('franken.sharedCopied') : t('franken.shareCard')}</span>
             </button>
           </HelpTooltip>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept=".bbsfranken,.json,.wav,.mp3,.ogg,.flac,.m4a,.sf2,audio/*"
+            onChange={(e) => {
+              void handleImportFiles(e.target.files);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+
+          <HelpTooltip text={t('tooltips.frankenImport')} align="right">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/50 bg-cyan-500/15 px-2.5 py-1.5 text-[11px] font-bold text-cyan-200 transition hover:bg-cyan-500/25"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>{t('franken.importBtn')}</span>
+            </button>
+          </HelpTooltip>
+
+          <HelpTooltip text={t('tooltips.frankenExportAudio')} align="right">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void handleExportJson()}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-[10px] font-bold text-zinc-200 hover:bg-zinc-800"
+              >
+                <FileCode2 className="h-3 w-3" />
+                <span>{t('franken.exportJson')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={renderingAudio !== null}
+                onClick={() => void handleExportWav()}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+              >
+                <Download className="h-3 w-3" />
+                <span>{renderingAudio === 'wav' ? t('franken.renderingAudio') : t('franken.exportWav')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={renderingAudio !== null}
+                onClick={() => void handleExportMp3()}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
+              >
+                <FileAudio className="h-3 w-3" />
+                <span>{renderingAudio === 'mp3' ? t('franken.renderingAudio') : t('franken.exportMp3')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportMidi()}
+                className="inline-flex items-center gap-1 rounded-lg border border-violet-500/40 bg-violet-500/15 px-2 py-1.5 text-[10px] font-bold text-violet-200 hover:bg-violet-500/25"
+              >
+                <Music2 className="h-3 w-3" />
+                <span>{t('franken.exportMidi')}</span>
+              </button>
+            </div>
+          </HelpTooltip>
         </div>
       </div>
+
+      {ioStatus && (
+        <div
+          className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+            ioStatus.kind === 'ok'
+              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+              : 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+          }`}
+        >
+          {ioStatus.msg}
+        </div>
+      )}
 
       {/* MAIN LAB AREA: Left Patches & Save + Center/Right Chassis Panel & Live Oscilloscope */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
@@ -465,6 +639,11 @@ export function FrankensoundView() {
 
         {/* Center/Right: Active Chassis Synth Faceplate + Oscilloscope */}
         <section
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            void handleImportFiles(e.dataTransfer.files);
+          }}
           className={`relative flex flex-col gap-3 rounded-2xl border p-4 transition-all lg:col-span-9 ${chassisTheme.panelClass} ${
             zapFlash ? 'ring-4 ring-amber-400/80 brightness-125' : ''
           }`}

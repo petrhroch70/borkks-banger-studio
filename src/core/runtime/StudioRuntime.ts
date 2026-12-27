@@ -19,8 +19,22 @@ import type {
   JamLoopDefinition,
   SoundFontMetadata,
 } from '../audio/types';
+import { exportStudioProjectToMp3 } from '../audio/mp3Encoder';
+import {
+  exportStudioProjectToJson,
+  exportStudioProjectToMidi,
+  importMidiToStudioProject,
+  parseStudioProjectJson,
+} from '../audio/studioMidiIo';
 import { exportStudioStemsZip } from '../audio/StemsExporter';
 import { exportStudioProjectToWav } from '../audio/wavExporter';
+import {
+  exportFrankenPatchToJson,
+  exportFrankenPatchToMidi,
+  exportFrankenPatchToMp3,
+  exportFrankenPatchToWav,
+  importFrankenPatchFromText,
+} from '../frankensound/frankenIo';
 import type { LearnSessionResult, SongBestRecord } from '../learn/learnEvaluator';
 import {
   CHASSIS_FADER_TARGETS,
@@ -367,7 +381,14 @@ export class StudioRuntime {
     if (ok) {
       const masterBus = this.audio.getMasterInputNode();
       this.micSampler.connectToDestination(masterBus);
-      this.studioEngine.attachAudioAndMidi(masterBus, this.midiRouter, this.micSampler);
+      this.studioEngine.attachAudioAndMidi(
+        masterBus,
+        this.midiRouter,
+        this.micSampler,
+        (instrumentId, midi, velocity, durSec) =>
+          this.audio.triggerTrackInstrumentNote(instrumentId, midi, velocity, durSec),
+        (instrumentId) => this.audio.preloadInstrumentById(instrumentId)
+      );
     }
     if (ok && !this.jamStepBound) {
       this.jamStepBound = true;
@@ -874,6 +895,9 @@ export class StudioRuntime {
 
   updateStudioTrack(trackIdx: number, patch: Partial<StudioTrack>): void {
     this.studioEngine.updateTrack(trackIdx, patch);
+    if (patch.instrumentId) {
+      this.audio.preloadInstrumentById(patch.instrumentId);
+    }
   }
 
   async toggleStudioPianoRollNote(
@@ -925,6 +949,79 @@ export class StudioRuntime {
   async exportStudioWav(repeats = 2): Promise<Blob> {
     const project = this.studioEngine.getState().project;
     return exportStudioProjectToWav(project, repeats);
+  }
+
+  async exportStudioMp3(repeats = 2): Promise<Blob> {
+    const project = this.studioEngine.getState().project;
+    return exportStudioProjectToMp3(project, repeats);
+  }
+
+  exportStudioMidi(repeats = 2): Blob {
+    const project = this.studioEngine.getState().project;
+    return exportStudioProjectToMidi(project, repeats);
+  }
+
+  exportStudioProjectJson(): Blob {
+    return exportStudioProjectToJson(this.studioEngine.getState().project);
+  }
+
+  async importStudioMidiFile(fileName: string, buffer: ArrayBuffer): Promise<StudioProject> {
+    const project = importMidiToStudioProject(fileName, buffer);
+    this.studioEngine.loadProject(project);
+    this.savedStudioProjects = [structuredClone(project), ...this.savedStudioProjects];
+    await this.storage.set('studio-projects', 'projects-v1', this.savedStudioProjects);
+    this.emitSnapshot();
+    return project;
+  }
+
+  async importStudioProjectFile(text: string): Promise<StudioProject | null> {
+    const project = parseStudioProjectJson(text);
+    if (!project) return null;
+    this.studioEngine.loadProject(project);
+    this.savedStudioProjects = [structuredClone(project), ...this.savedStudioProjects];
+    await this.storage.set('studio-projects', 'projects-v1', this.savedStudioProjects);
+    this.emitSnapshot();
+    return project;
+  }
+
+  async importUserAudioToSoundBank(
+    fileName: string,
+    buffer: ArrayBuffer
+  ): Promise<{ id: string; name: string } | null> {
+    const res = await this.audio.importUserAudioSample(fileName, buffer);
+    if (res) {
+      this.emitSnapshot();
+    }
+    return res;
+  }
+
+  exportCurrentFrankenJson(): Blob {
+    return exportFrankenPatchToJson(this.activeFrankenPatch);
+  }
+
+  exportCurrentFrankenMidi(): Blob {
+    return exportFrankenPatchToMidi(this.activeFrankenPatch);
+  }
+
+  async exportCurrentFrankenWav(mode: 'note' | 'riff' = 'riff'): Promise<Blob> {
+    return exportFrankenPatchToWav(this.activeFrankenPatch, mode);
+  }
+
+  async exportCurrentFrankenMp3(mode: 'note' | 'riff' = 'riff'): Promise<Blob> {
+    return exportFrankenPatchToMp3(this.activeFrankenPatch, mode);
+  }
+
+  importFrankenPatchText(text: string): FrankenPatch | null {
+    const patch = importFrankenPatchFromText(text);
+    if (!patch) return null;
+    this.loadFrankenPatch(patch, true);
+    return patch;
+  }
+
+  async importAudioSampleIntoFrankenStitch(fileName: string, buffer: ArrayBuffer): Promise<boolean> {
+    const ok = await this.loadMicSampleFile(fileName, buffer);
+    if (!ok) return false;
+    return this.sendMicSampleToFrankenStitch();
   }
 
   async exportStudioStemsZip(repeats = 2): Promise<Blob> {

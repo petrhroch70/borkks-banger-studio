@@ -56,4 +56,25 @@ describe('Bundled 100% Real HD Sample Bank & Parser (Zero Synthetic Melodic Pres
       }
     }
   });
+
+  it('verifies all 22 Yamaha C5 Salamander Concert Grand MP3 samples exist and are valid MP3s', () => {
+    const salDir = path.resolve(process.cwd(), 'public/samples/salamander');
+    const notes = [
+      'A1', 'C2', 'Ds2', 'Fs2',
+      'A2', 'C3', 'Ds3', 'Fs3',
+      'A3', 'C4', 'Ds4', 'Fs4',
+      'A4', 'C5', 'Ds5', 'Fs5',
+      'A5', 'C6', 'Ds6', 'Fs6',
+      'A6', 'C7',
+    ];
+    for (const note of notes) {
+      const p = path.join(salDir, `${note}.mp3`);
+      expect(fs.existsSync(p), `Missing Salamander sample ${note}.mp3`).toBe(true);
+      const buf = fs.readFileSync(p);
+      expect(buf.length).toBeGreaterThan(5000);
+      const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+      const isMp3Sync = buf[0] === 0xff && ((buf[1] ?? 0) & 0xe0) === 0xe0;
+      expect(isId3 || isMp3Sync, `Invalid MP3 header in salamander/${note}.mp3`).toBe(true);
+    }
+  });
 });

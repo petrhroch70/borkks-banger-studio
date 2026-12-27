@@ -36,6 +36,7 @@ export function SoundHubView() {
   const activateSoundFont = useStudioStore((s) => s.activateSoundFont);
   const setActiveSection = useStudioStore((s) => s.setActiveSection);
   const loadMicSampleFile = useStudioStore((s) => s.loadMicSampleFile);
+  const importUserAudioToSoundBank = useStudioStore((s) => s.importUserAudioToSoundBank);
   const enableMicChromaticMode = useStudioStore((s) => s.enableMicChromaticMode);
   const scanHostPlugins = useStudioStore((s) => s.scanHostPlugins);
   const addPluginScanFolder = useStudioStore((s) => s.addPluginScanFolder);
@@ -76,10 +77,13 @@ export function SoundHubView() {
       return;
     }
 
-    const ok = await loadMicSampleFile(file.name, buffer);
-    if (ok) {
+    const [ok, imported] = await Promise.all([
+      loadMicSampleFile(file.name, buffer.slice(0)),
+      importUserAudioToSoundBank(file.name, buffer),
+    ]);
+    if (ok || imported) {
       enableMicChromaticMode(true);
-      setImportStatus(t('soundhub.audioLoaded', { name: file.name }));
+      setImportStatus(t('soundhub.audioLoaded', { name: imported?.name ?? file.name }));
     } else {
       setImportStatus(t('soundhub.audioError'));
     }

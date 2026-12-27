@@ -2,17 +2,21 @@ import {
   Archive,
   Circle,
   Download,
+  FileAudio,
+  FileCode2,
   FolderPlus,
   Grid3x3,
   Mic,
+  Music2,
   Play,
   Save,
   Square,
   Trash2,
+  Upload,
   Volume2,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpTooltip } from '../../components/HelpTooltip';
 import type { StudioQuantizeMode } from '../../core/audio/StudioEngine';
@@ -26,7 +30,10 @@ export function StudioView() {
   const { t } = useTranslation();
   const [bottomPanel, setBottomPanel] = useState<'pianoroll' | 'sampler'>('pianoroll');
   const [exportingWav, setExportingWav] = useState(false);
+  const [exportingMp3, setExportingMp3] = useState(false);
   const [exportingStems, setExportingStems] = useState(false);
+  const [ioStatus, setIoStatus] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const presets = useStudioStore((s) => s.presets);
   const snap = useStudioStore((s) => s.snapshot);
@@ -50,11 +57,57 @@ export function StudioView() {
   const saveCurrentStudioProject = useStudioStore((s) => s.saveCurrentStudioProject);
   const deleteStudioProject = useStudioStore((s) => s.deleteStudioProject);
   const exportStudioWav = useStudioStore((s) => s.exportStudioWav);
+  const exportStudioMp3 = useStudioStore((s) => s.exportStudioMp3);
+  const exportStudioMidi = useStudioStore((s) => s.exportStudioMidi);
+  const exportStudioProjectJson = useStudioStore((s) => s.exportStudioProjectJson);
   const exportStudioStemsZip = useStudioStore((s) => s.exportStudioStemsZip);
+  const importStudioMidiFile = useStudioStore((s) => s.importStudioMidiFile);
+  const importStudioProjectFile = useStudioStore((s) => s.importStudioProjectFile);
+  const importUserAudioToSoundBank = useStudioStore((s) => s.importUserAudioToSoundBank);
+  const loadSoundFont = useStudioStore((s) => s.loadSoundFont);
   const setStudioTrackCount = useStudioStore((s) => s.setStudioTrackCount);
   const setStudioLaunchpadBank = useStudioStore((s) => s.setStudioLaunchpadBank);
   const generateInstantStudioBanger = useStudioStore((s) => s.generateInstantStudioBanger);
   const isFeatureAllowed = useStudioStore((s) => s.isFeatureAllowed);
+
+  const groupedPresets = useMemo(() => {
+    return {
+      userSamples: presets.filter((p) => p.id.startsWith('user-smp-')),
+      customFranken: presets.filter((p) => p.id.startsWith('franken-')),
+      drums: presets.filter((p) => p.category === 'drums' && !p.id.startsWith('user-smp-')),
+      pianoKeys: presets.filter(
+        (p) =>
+          p.category === 'piano-keys' &&
+          !p.id.startsWith('user-smp-') &&
+          !p.id.startsWith('franken-')
+      ),
+      guitarBass: presets.filter(
+        (p) =>
+          p.category === 'guitar-bass' &&
+          !p.id.startsWith('user-smp-') &&
+          !p.id.startsWith('franken-')
+      ),
+      orchestra: presets.filter(
+        (p) =>
+          p.category === 'orchestra' &&
+          !p.id.startsWith('user-smp-') &&
+          !p.id.startsWith('franken-')
+      ),
+      synths: presets.filter(
+        (p) =>
+          p.category === 'pixel-synth' &&
+          !p.id.startsWith('user-smp-') &&
+          !p.id.startsWith('franken-')
+      ),
+    };
+  }, [presets]);
+
+  const showStatus = (kind: 'ok' | 'err', msg: string) => {
+    setIoStatus({ kind, msg });
+    window.setTimeout(() => {
+      setIoStatus((cur) => (cur?.msg === msg ? null : cur));
+    }, 4500);
+  };
 
   const activeProfile = useProfileStore(
     (s) => s.profiles.find((p) => p.id === s.activeProfileId) ?? s.profiles[0]!
@@ -66,15 +119,36 @@ export function StudioView() {
   const canStems = isFeatureAllowed('pro.stems_export');
   const is16TrackMode = studio.project.tracks.length >= 16;
 
+  const projectSlug = studio.project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'banger';
+
   const handleExportWav = async () => {
     setExportingWav(true);
     try {
       const blob = await exportStudioWav(2);
-      const slug = studio.project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'banger';
-      await saveBinaryFile(`${slug}.wav`, blob);
+      await saveBinaryFile(`${projectSlug}.wav`, blob);
     } finally {
       setExportingWav(false);
     }
+  };
+
+  const handleExportMp3 = async () => {
+    setExportingMp3(true);
+    try {
+      const blob = await exportStudioMp3(2);
+      await saveBinaryFile(`${projectSlug}.mp3`, blob);
+    } finally {
+      setExportingMp3(false);
+    }
+  };
+
+  const handleExportMidi = async () => {
+    const blob = exportStudioMidi(2);
+    await saveBinaryFile(`${projectSlug}.mid`, blob);
+  };
+
+  const handleExportProj = async () => {
+    const blob = exportStudioProjectJson();
+    await saveBinaryFile(`${projectSlug}.bbsproj`, blob);
   };
 
   const handleExportStems = async () => {
@@ -82,10 +156,56 @@ export function StudioView() {
     setExportingStems(true);
     try {
       const blob = await exportStudioStemsZip(2);
-      const slug = studio.project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'banger';
-      await saveBinaryFile(`${slug}-stems.zip`, blob);
+      await saveBinaryFile(`${projectSlug}-stems.zip`, blob);
     } finally {
       setExportingStems(false);
+    }
+  };
+
+  const handleImportFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    for (const file of Array.from(files)) {
+      const lower = file.name.toLowerCase();
+      try {
+        if (lower.endsWith('.mid') || lower.endsWith('.midi')) {
+          const buf = await file.arrayBuffer();
+          await importStudioMidiFile(file.name, buf);
+          showStatus('ok', t('studio.importSuccess', { name: file.name }));
+        } else if (lower.endsWith('.bbsproj') || lower.endsWith('.json')) {
+          const text = await file.text();
+          const ok = await importStudioProjectFile(text);
+          if (ok) {
+            showStatus('ok', t('studio.importSuccess', { name: file.name }));
+          } else {
+            showStatus('err', t('studio.importError', { name: file.name }));
+          }
+        } else if (lower.endsWith('.sf2')) {
+          const buf = await file.arrayBuffer();
+          const res = await loadSoundFont(file.name, buf);
+          showStatus(
+            res.isValidSf2 ? 'ok' : 'err',
+            res.isValidSf2
+              ? t('soundhub.sf2Loaded', { name: res.bankName })
+              : t('soundhub.sf2Invalid')
+          );
+        } else if (
+          file.type.startsWith('audio/') ||
+          /\.(wav|mp3|ogg|flac|m4a|aac|webm)$/i.test(lower)
+        ) {
+          const buf = await file.arrayBuffer();
+          const created = await importUserAudioToSoundBank(file.name, buf);
+          if (created) {
+            updateStudioTrack(studio.selectedTrackIndex, { instrumentId: created.id });
+            showStatus('ok', t('studio.importSuccess', { name: created.name }));
+          } else {
+            showStatus('err', t('studio.importError', { name: file.name }));
+          }
+        } else {
+          showStatus('err', t('studio.importError', { name: file.name }));
+        }
+      } catch {
+        showStatus('err', t('studio.importError', { name: file.name }));
+      }
     }
   };
 
@@ -277,21 +397,78 @@ export function StudioView() {
             </div>
           )}
 
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept=".mid,.midi,.bbsproj,.json,.wav,.mp3,.ogg,.flac,.m4a,.sf2,audio/*"
+            onChange={(e) => {
+              void handleImportFiles(e.target.files);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+
+          <HelpTooltip text={t('tooltips.studioImport')} align="right">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 px-2.5 py-1.5 text-xs font-black text-cyan-200 hover:bg-cyan-500/25"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>{t('studio.importBtn')}</span>
+            </button>
+          </HelpTooltip>
+
           <button
             type="button"
             disabled={exportingWav}
             onClick={() => void handleExportWav()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-black text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-1.5 text-xs font-black text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{exportingWav ? t('studio.exportingWav') : t('studio.exportWav')}</span>
           </button>
 
+          <HelpTooltip text={t('tooltips.studioExportMp3')} align="right">
+            <button
+              type="button"
+              disabled={exportingMp3}
+              onClick={() => void handleExportMp3()}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-black text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+            >
+              <FileAudio className="h-3.5 w-3.5" />
+              <span>{exportingMp3 ? '...' : t('studio.exportMp3')}</span>
+            </button>
+          </HelpTooltip>
+
+          <HelpTooltip text={t('tooltips.studioExportMidi')} align="right">
+            <button
+              type="button"
+              onClick={() => void handleExportMidi()}
+              className="inline-flex items-center gap-1 rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-1.5 text-xs font-black text-violet-200 hover:bg-violet-500/25"
+            >
+              <Music2 className="h-3.5 w-3.5" />
+              <span>{t('studio.exportMidi')}</span>
+            </button>
+          </HelpTooltip>
+
+          <HelpTooltip text={t('tooltips.studioExportProj')} align="right">
+            <button
+              type="button"
+              onClick={() => void handleExportProj()}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs font-bold text-zinc-200 hover:bg-zinc-800"
+            >
+              <FileCode2 className="h-3.5 w-3.5" />
+              <span>{t('studio.exportProj')}</span>
+            </button>
+          </HelpTooltip>
+
           <button
             type="button"
             disabled={exportingStems || !canStems}
             onClick={() => void handleExportStems()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
           >
             <Archive className="h-3.5 w-3.5" />
             <span>{exportingStems ? t('studio.exportingStems') : t('studio.exportStems')}</span>
@@ -299,8 +476,27 @@ export function StudioView() {
         </div>
       </div>
 
+      {ioStatus && (
+        <div
+          className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+            ioStatus.kind === 'ok'
+              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+              : 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+          }`}
+        >
+          {ioStatus.msg}
+        </div>
+      )}
+
       {/* 8-TRACK x 4-SCENE CLIP LAUNCHER GRID (Mirrored 1:1 to Launchpad Mini MK3) */}
-      <section className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
+      <section
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void handleImportFiles(e.dataTransfer.files);
+        }}
+        className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3"
+      >
         <div className="min-w-[1040px]">
           <div className="grid grid-cols-9 gap-2">
             {/* Active Bank 8 Track Columns (1-8 or 9-16) */}
@@ -387,13 +583,59 @@ export function StudioView() {
                     }
                     className="w-full rounded bg-zinc-900 px-1 py-0.5 text-[9px] text-zinc-200"
                   >
-                    <option value="franken-active">FRANKENSOUND</option>
-                    <option value="mic-sampler">MIC SAMPLER</option>
-                    {presets.slice(0, 14).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
+                    <optgroup label={t('studio.groups.special')}>
+                      <option value="franken-active">FRANKENSOUND</option>
+                      <option value="mic-sampler">MIC SAMPLER</option>
+                      {groupedPresets.customFranken.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          ★ {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {groupedPresets.userSamples.length > 0 && (
+                      <optgroup label={t('studio.groups.userSamples')}>
+                        {groupedPresets.userSamples.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label={t('studio.groups.drums')}>
+                      {groupedPresets.drums.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label={t('studio.groups.pianoKeys')}>
+                      {groupedPresets.pianoKeys.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label={t('studio.groups.guitarBass')}>
+                      {groupedPresets.guitarBass.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label={t('studio.groups.orchestra')}>
+                      {groupedPresets.orchestra.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label={t('studio.groups.synths')}>
+                      {groupedPresets.synths.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
                   </select>
 
                   <select

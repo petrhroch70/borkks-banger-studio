@@ -213,6 +213,10 @@ export class StudioEngine {
 
   private midiRouter: MultiMidiRouter | null = null;
   private micSampler: MicSampler | null = null;
+  private realNoteTrigger:
+    | ((instrumentId: string, midi: number, velocity: number, durSec: number) => boolean)
+    | null = null;
+  private instrumentPreloader: ((instrumentId: string) => void) | null = null;
 
   constructor(initialProject: StudioProject = createDemoStudioProjects()[0]!) {
     this.project = structuredClone(initialProject);
@@ -221,10 +225,21 @@ export class StudioEngine {
   attachAudioAndMidi(
     masterDestination: Tone.ToneAudioNode,
     midiRouter: MultiMidiRouter,
-    micSampler: MicSampler
+    micSampler: MicSampler,
+    realNoteTrigger?: (instrumentId: string, midi: number, velocity: number, durSec: number) => boolean,
+    instrumentPreloader?: (instrumentId: string) => void
   ): void {
     this.midiRouter = midiRouter;
     this.micSampler = micSampler;
+    if (realNoteTrigger) this.realNoteTrigger = realNoteTrigger;
+    if (instrumentPreloader) {
+      this.instrumentPreloader = instrumentPreloader;
+      for (const tr of this.project.tracks) {
+        if (tr.activeClipIndex !== null) {
+          this.instrumentPreloader(tr.instrumentId);
+        }
+      }
+    }
     if (this.masterOut) return;
 
     this.masterOut = new Tone.Gain(0.85).connect(masterDestination);
@@ -627,6 +642,11 @@ export class StudioEngine {
     if (track.instrumentId === 'mic-sampler' && this.micSampler?.getState().hasSample) {
       this.micSampler.playChromaticNote(midi, vel);
       setTimeout(() => this.micSampler?.releaseChromaticNote(midi), Math.round(durSec * 1000));
+      return;
+    }
+
+    // Play with our real bundled HD multisamples, real drum kits, Frankensound, or user samples!
+    if (this.realNoteTrigger?.(track.instrumentId, midi, vel, durSec)) {
       return;
     }
 

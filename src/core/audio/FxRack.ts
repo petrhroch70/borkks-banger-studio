@@ -4,9 +4,9 @@ import type { FxModuleId, FxRackState } from './types';
 export const DEFAULT_FX_RACK_STATE: FxRackState = {
   filter: {
     id: 'filter',
-    enabled: true,
-    amount: 0.92, // cutoff open by default
-    secondary: 0.15, // subtle resonance
+    enabled: false, // Clean dry bypass by default so real acoustic instruments sound pure & natural
+    amount: 0.95,
+    secondary: 0.05,
   },
   drive: {
     id: 'drive',
@@ -22,9 +22,9 @@ export const DEFAULT_FX_RACK_STATE: FxRackState = {
   },
   reverb: {
     id: 'reverb',
-    enabled: true,
-    amount: 0.22, // wet
-    secondary: 0.55, // room size
+    enabled: false, // Clean dry by default; warm studio Reverb available on 1 click
+    amount: 0.22,
+    secondary: 0.55,
   },
 };
 
@@ -51,7 +51,7 @@ export class FxRack {
   private readonly filter: Tone.Filter;
   private readonly drive: Tone.Distortion;
   private readonly delay: Tone.PingPongDelay;
-  private readonly reverb: Tone.Freeverb;
+  private readonly reverb: Tone.Reverb;
   private state: FxRackState;
 
   constructor(initialState: FxRackState = DEFAULT_FX_RACK_STATE) {
@@ -60,8 +60,8 @@ export class FxRack {
     this.input = new Tone.Gain(1);
     this.filter = new Tone.Filter({
       type: 'lowpass',
-      frequency: 14000,
-      Q: 1.5,
+      frequency: 20000,
+      Q: 0.7,
       rolloff: -24,
     });
     this.drive = new Tone.Distortion({
@@ -74,10 +74,10 @@ export class FxRack {
       feedback: 0.35,
       wet: 0,
     });
-    this.reverb = new Tone.Freeverb({
-      roomSize: 0.55,
-      dampening: 4200,
-      wet: 0.22,
+    this.reverb = new Tone.Reverb({
+      decay: 2.4,
+      preDelay: 0.015,
+      wet: 0,
     });
     this.output = new Tone.Gain(1);
 
@@ -161,8 +161,8 @@ export class FxRack {
         break;
       }
       case 'reverb': {
-        this.reverb.roomSize.rampTo(0.2 + mod.secondary * 0.72, 0.05);
-        this.reverb.wet.rampTo(mod.enabled ? mod.amount * 0.8 : 0, 0.02);
+        this.reverb.decay = 0.8 + mod.secondary * 4.5;
+        this.reverb.wet.rampTo(mod.enabled ? mod.amount * 0.75 : 0, 0.02);
         break;
       }
     }

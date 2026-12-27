@@ -52,13 +52,13 @@ export function encodeAudioBufferToWav(buffer: AudioBuffer): Blob {
 }
 
 /**
- * Offline renders active clips of a StudioProject into a clean 16-bit PCM WAV Blob
- * routed through a -1 dBFS hard limiter.
+ * Offline renders active clips of a StudioProject into a clean AudioBuffer
+ * routed through a -1 dBFS hard limiter (shared by WAV and MP3 exporters).
  */
-export async function exportStudioProjectToWav(
+export async function renderStudioProjectToAudioBuffer(
   project: StudioProject,
   repeats = 2
-): Promise<Blob> {
+): Promise<AudioBuffer> {
   const stepSec = 60 / Math.max(60, project.bpm) / 4;
   const totalSteps = project.loopBars * 16;
   const durationSec = Math.max(2, totalSteps * stepSec * repeats + 0.8);
@@ -130,5 +130,17 @@ export async function exportStudioProjectToWav(
   if (!audioBuf) {
     throw new Error('Failed to render offline audio buffer');
   }
+  return audioBuf;
+}
+
+/**
+ * Offline renders active clips of a StudioProject into a clean 16-bit PCM WAV Blob
+ * routed through a -1 dBFS hard limiter.
+ */
+export async function exportStudioProjectToWav(
+  project: StudioProject,
+  repeats = 2
+): Promise<Blob> {
+  const audioBuf = await renderStudioProjectToAudioBuffer(project, repeats);
   return encodeAudioBufferToWav(audioBuf);
 }

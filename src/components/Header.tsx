@@ -4,9 +4,11 @@ import {
   Film,
   FlaskConical,
   Gauge,
+  Globe,
   GraduationCap,
   HelpCircle,
   Keyboard,
+  MonitorDown,
   Package,
   Play,
   ShieldCheck,
@@ -16,6 +18,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { WEB_APP_URL, WINDOWS_EXE_DOWNLOAD_URL } from '../core/config/distribution';
+import { isTauriEnv, openExternalUrl } from '../core/storage/TauriStorageAdapter';
 import { ACCENT_THEMES, useProfileStore } from '../store/useProfileStore';
 import { useStudioStore, type AppSectionId } from '../store/useStudioStore';
 import { BangerReelModal } from './BangerReelModal';
@@ -138,6 +142,21 @@ export function Header() {
               <span className="hidden xl:inline">{t('header.installPwa')}</span>
             </button>
           )}
+
+          <HelpTooltip text={t(isTauriEnv() ? 'tooltips.openWebApp' : 'tooltips.downloadDesktopExe')} align="right">
+            <button
+              type="button"
+              onClick={() =>
+                void openExternalUrl(isTauriEnv() ? WEB_APP_URL : WINDOWS_EXE_DOWNLOAD_URL)
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              {isTauriEnv() ? <Globe className="h-3.5 w-3.5" /> : <MonitorDown className="h-3.5 w-3.5" />}
+              <span className="hidden lg:inline">
+                {isTauriEnv() ? t('header.openWebVersion') : t('header.downloadExe')}
+              </span>
+            </button>
+          </HelpTooltip>
 
           <HelpTooltip text={t('tooltips.calibration')} align="right">
             <button

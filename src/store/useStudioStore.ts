@@ -117,7 +117,19 @@ interface StudioStoreState {
   saveCurrentStudioProject: () => Promise<void>;
   deleteStudioProject: (projectId: string) => Promise<void>;
   exportStudioWav: (repeats?: number) => Promise<Blob>;
+  exportStudioMp3: (repeats?: number) => Promise<Blob>;
+  exportStudioMidi: (repeats?: number) => Blob;
+  exportStudioProjectJson: () => Blob;
   exportStudioStemsZip: (repeats?: number) => Promise<Blob>;
+  importStudioMidiFile: (fileName: string, buffer: ArrayBuffer) => Promise<boolean>;
+  importStudioProjectFile: (text: string) => Promise<boolean>;
+  importUserAudioToSoundBank: (fileName: string, buffer: ArrayBuffer) => Promise<{ id: string; name: string } | null>;
+  exportCurrentFrankenJson: () => Blob;
+  exportCurrentFrankenMidi: () => Blob;
+  exportCurrentFrankenWav: (mode?: 'note' | 'riff') => Promise<Blob>;
+  exportCurrentFrankenMp3: (mode?: 'note' | 'riff') => Promise<Blob>;
+  importFrankenPatchText: (text: string) => FrankenPatch | null;
+  importAudioSampleIntoFrankenStitch: (fileName: string, buffer: ArrayBuffer) => Promise<boolean>;
   setStudioTrackCount: (count: 8 | 16) => void;
   setStudioLaunchpadBank: (bank: 'A' | 'B') => void;
   isFeatureAllowed: (feature: FeatureKey) => boolean;
@@ -353,7 +365,30 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   saveCurrentStudioProject: () => getStudioRuntime().saveCurrentStudioProject(),
   deleteStudioProject: (id) => getStudioRuntime().deleteStudioProject(id),
   exportStudioWav: (repeats) => getStudioRuntime().exportStudioWav(repeats),
+  exportStudioMp3: (repeats) => getStudioRuntime().exportStudioMp3(repeats),
+  exportStudioMidi: (repeats) => getStudioRuntime().exportStudioMidi(repeats),
+  exportStudioProjectJson: () => getStudioRuntime().exportStudioProjectJson(),
   exportStudioStemsZip: (repeats) => getStudioRuntime().exportStudioStemsZip(repeats),
+  importStudioMidiFile: async (name, buf) => {
+    await getStudioRuntime().importStudioMidiFile(name, buf);
+    return true;
+  },
+  importStudioProjectFile: async (text) => {
+    const res = await getStudioRuntime().importStudioProjectFile(text);
+    return res !== null;
+  },
+  importUserAudioToSoundBank: async (name, buf) => {
+    const res = await getStudioRuntime().importUserAudioToSoundBank(name, buf);
+    set({ presets: getStudioRuntime().getPresets() });
+    return res;
+  },
+  exportCurrentFrankenJson: () => getStudioRuntime().exportCurrentFrankenJson(),
+  exportCurrentFrankenMidi: () => getStudioRuntime().exportCurrentFrankenMidi(),
+  exportCurrentFrankenWav: (mode) => getStudioRuntime().exportCurrentFrankenWav(mode),
+  exportCurrentFrankenMp3: (mode) => getStudioRuntime().exportCurrentFrankenMp3(mode),
+  importFrankenPatchText: (text) => getStudioRuntime().importFrankenPatchText(text),
+  importAudioSampleIntoFrankenStitch: (name, buf) =>
+    getStudioRuntime().importAudioSampleIntoFrankenStitch(name, buf),
   setStudioTrackCount: (count) => getStudioRuntime().setStudioTrackCount(count),
   setStudioLaunchpadBank: (bank) => getStudioRuntime().setStudioLaunchpadBank(bank),
   isFeatureAllowed: (feature) => getStudioRuntime().isFeatureAllowed(feature),

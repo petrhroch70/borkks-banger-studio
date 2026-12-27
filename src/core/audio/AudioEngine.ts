@@ -193,6 +193,7 @@ export class AudioEngine {
   private fmSynth: Tone.PolySynth<Tone.FMSynth> | null = null;
   private sf2Sampler: Tone.Sampler | null = null;
   private activeSf2Name: string | null = null;
+  private userAudioSamplers = new Map<string, { name: string; sampler: Tone.Sampler }>();
   private fxSynth: Tone.Synth | null = null;
   private drumBank: DrumVoiceBank | null = null;
 
@@ -282,6 +283,138 @@ export class AudioEngine {
     this.activeSf2Name = zone.name;
     this.playVoiceMode = 'sf2';
     return true;
+  }
+
+  /** Import any user audio sample (.wav/.mp3/.ogg/.flac/.m4a) into the permanent playable sound bank! */
+  async importUserAudioSample(
+    fileName: string,
+    arrayBuffer: ArrayBuffer
+  ): Promise<{ id: string; name: string } | null> {
+    if (!this.unlocked) {
+      await this.unlock();
+    }
+    this.ensureGraph();
+    if (!this.fxRack) return null;
+    try {
+      const ctx = Tone.getContext();
+      const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+      const cleanName = fileName.replace(/\.(wav|mp3|ogg|flac|m4a|webm)$/i, '').slice(0, 32) || 'User Sample';
+      const id = `user-smp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      const toneBuf = new Tone.ToneAudioBuffer(decoded);
+      const sampler = new Tone.Sampler({
+        urls: { C4: toneBuf },
+        release: 0.35,
+        volume: 1,
+      }).connect(this.fxRack.input);
+      this.userAudioSamplers.set(id, { name: cleanName, sampler });
+
+      this.presets.register({
+        id,
+        name: `★ ${cleanName}`,
+        subtitleKey: 'soundhub.userSampleSub',
+        category: 'piano-keys',
+        tags: ['Ambient', 'Game OST'],
+        engine: 'hd-sample',
+        isHdSample: true,
+        accentColor: '#22d3ee',
+      });
+      return { id, name: cleanName };
+    } catch {
+      return null;
+    }
+  }
+
+  getUserImportedSamples(): Array<{ id: string; name: string }> {
+    return Array.from(this.userAudioSamplers.entries()).map(([id, entry]) => ({
+      id,
+      name: entry.name,
+    }));
+  }
+
+  /**
+   * Triggers a real HD instrument, real drum kit, Frankensound patch, or user sample
+   * for any Studio track so Studio loops play with 100% genuine realistic sounds!
+   */
+  triggerTrackInstrumentNote(
+    instrumentId: string,
+    midiNote: number,
+    velocity01: number,
+    durationSec: number
+  ): boolean {
+    if (!this.unlocked) return false;
+    this.ensureGraph();
+    const vel = Math.max(0.06, Math.min(1, velocity01));
+
+    if (instrumentId === 'franken-active' && this.frankenSynth) {
+      this.frankenSynth.noteOn(midiNote, vel);
+      window.setTimeout(() => this.frankenSynth?.noteOff(midiNote), Math.max(70, durationSec * 1000));
+      return true;
+    }
+
+    const userSmp = this.userAudioSamplers.get(instrumentId);
+    if (userSmp) {
+      userSmp.sampler.triggerAttackRelease(
+        midiToFrequency(midiNote),
+        Math.max(0.08, durationSec),
+        Tone.now(),
+        vel
+      );
+      return true;
+    }
+
+    const preset = this.presets.getById(instrumentId);
+    if (!preset) return false;
+
+    if (preset.engine === 'drums') {
+      const folder = preset.drumKitFolder ?? 'lm2';
+      void this.hdSamples.loadRealDrumKit(folder);
+      const kind: DrumPadSpec['kind'] | 'sub808' =
+        midiNote <= 36
+          ? 'kick'
+          : midiNote <= 40
+            ? 'snare'
+            : midiNote === 42
+              ? 'hihatClosed'
+              : midiNote === 46
+                ? 'hihatOpen'
+                : midiNote <= 45
+                  ? 'tomLow'
+                  : midiNote <= 48
+                    ? 'tomHigh'
+                    : midiNote === 49
+                      ? 'crash'
+                      : 'ride';
+      this.triggerDrumPadKind(kind, vel, folder);
+      return true;
+    }
+
+    if (preset.engine === 'hd-sample' && preset.hdSampleConfig) {
+      const cfg = preset.hdSampleConfig;
+      if (this.hdSamples.noteOn(preset.id, cfg, midiNote, vel, 0)) {
+        window.setTimeout(
+          () => this.hdSamples.noteOff(cfg, midiNote, 0),
+          Math.max(80, durationSec * 1000)
+        );
+        return true;
+      }
+      // Trigger async decode so next loop bar plays the real HD sample immediately
+      void this.hdSamples.ensureLoaded(preset.id, cfg);
+    }
+
+    return false;
+  }
+
+  /** Preload an HD preset or real drum kit by instrument ID (used when switching tracks in Studio). */
+  preloadInstrumentById(instrumentId: string): void {
+    if (!this.unlocked) return;
+    this.ensureGraph();
+    const preset = this.presets.getById(instrumentId);
+    if (!preset) return;
+    if (preset.engine === 'hd-sample' && preset.hdSampleConfig) {
+      void this.hdSamples.ensureLoaded(preset.id, preset.hdSampleConfig);
+    } else if (preset.engine === 'drums' && preset.drumKitFolder) {
+      void this.hdSamples.loadRealDrumKit(preset.drumKitFolder);
+    }
   }
 
   /** Plays a short crisp pulse for the Tap Latency Calibration Wizard. */
@@ -499,26 +632,30 @@ export class AudioEngine {
       return;
     }
 
+    const userSmp = this.userAudioSamplers.get(this.activePreset.id);
+    if (userSmp) {
+      userSmp.sampler.triggerAttack(midiToFrequency(midiNote), Tone.now(), safeVel);
+      return;
+    }
+
     if (this.activePreset.engine === 'drums') {
       this.triggerDrumNote(midiNote, safeVel);
       return;
     }
 
     if (this.activePreset.engine === 'hd-sample' && this.activePreset.hdSampleConfig) {
-      if (
-        this.hdSamples.noteOn(
-          this.activePreset.id,
-          this.activePreset.hdSampleConfig,
-          midiNote,
-          safeVel,
-          this.pitchBend * 2
-        )
-      ) {
+      const presetId = this.activePreset.id;
+      const cfg = this.activePreset.hdSampleConfig;
+      if (this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, this.pitchBend * 2)) {
         return;
       }
-      if (!this.hdSamples.getState().loadingPresetId) {
-        void this.hdSamples.ensureLoaded(this.activePreset.id, this.activePreset.hdSampleConfig);
-      }
+      // Never play a cheap synthetic triangle fallback for HD instruments — decode (~50ms) and play the REAL sample!
+      void this.hdSamples.ensureLoaded(presetId, cfg).then((ok) => {
+        if (ok && this.activePreset.id === presetId && this.heldNotes.has(midiNote)) {
+          this.hdSamples.noteOn(presetId, cfg, midiNote, safeVel, this.pitchBend * 2);
+        }
+      });
+      return;
     }
 
     const freq = midiToFrequency(midiNote);
@@ -547,6 +684,12 @@ export class AudioEngine {
 
     if (this.sustainDown) {
       this.sustainedNotes.add(midiNote);
+      return;
+    }
+
+    const userSmpOff = this.userAudioSamplers.get(this.activePreset.id);
+    if (userSmpOff) {
+      userSmpOff.sampler.triggerRelease(midiToFrequency(midiNote), Tone.now());
       return;
     }
 
@@ -628,10 +771,10 @@ export class AudioEngine {
   getFxState(): FxRackState {
     if (!this.fxRack) {
       return {
-        filter: { id: 'filter', enabled: true, amount: 0.92, secondary: 0.15 },
+        filter: { id: 'filter', enabled: false, amount: 0.95, secondary: 0.05 },
         drive: { id: 'drive', enabled: false, amount: 0.45, secondary: 0.65 },
         delay: { id: 'delay', enabled: false, amount: 0.28, secondary: 0.35 },
-        reverb: { id: 'reverb', enabled: true, amount: 0.22, secondary: 0.55 },
+        reverb: { id: 'reverb', enabled: false, amount: 0.22, secondary: 0.55 },
       };
     }
     return this.fxRack.getState();
@@ -741,6 +884,11 @@ export class AudioEngine {
     this.standardSynth?.dispose();
     this.fmSynth?.dispose();
     this.sf2Sampler?.dispose();
+    for (const u of this.userAudioSamplers.values()) {
+      u.sampler.releaseAll();
+      u.sampler.dispose();
+    }
+    this.userAudioSamplers.clear();
     this.fxSynth?.dispose();
     this.drumBank?.dispose();
     this.presetFilter?.dispose();
