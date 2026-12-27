@@ -814,7 +814,7 @@
     "demoListen": "Auto-plays both hands of the song so you can hear the melody and groove before playing.",
     "instantBanger": "Generates and starts a fresh 4-track banger loop (drums, bass, chords, lead) in 1 click!",
     "quantize": "Automatically snaps your recorded MIDI notes cleanly onto the beat grid.",
-    "openWebApp": "Opens the online web version of BORKK'S BANGER STUDIO in your browser (Cloudflare Pages).",
+    "openWebApp": "Opens the online web version of BORKK'S BANGER STUDIO in your browser (bss.berthroch.cz).",
     "downloadDesktopExe": "Downloads the native Windows .EXE installer with offline samples and VST3/CLAP plugin support.",
     "studioImport": "Import a MIDI song (.mid) into Piano Roll, project (.bbsproj), SoundFont (.sf2), or custom audio sample (.wav/.mp3/.ogg/.flac/.m4a) into your sound bank.",
     "studioExportMp3": "Renders the full mix into a 192 kbps MP3 file ready for sharing.",

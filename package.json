@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
+    "deploy:cf": "npm run build && cf deploy ./dist",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },

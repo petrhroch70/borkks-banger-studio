@@ -814,7 +814,7 @@
     "demoListen": "Automaticky přehraje celou skladbu (obě ruce), aby sis před hraním poslechl melodii a rytmus.",
     "instantBanger": "Na 1 klik vygeneruje a spustí hotový 4stopý banger (bicí, basa, riff, melodie), do kterého můžeš hned jamovat!",
     "quantize": "Automaticky zarovná tvé nahrané MIDI noty přesně do rytmické mřížky.",
-    "openWebApp": "Otevře online webovou verzi BORKK'S BANGER STUDIO v prohlížeči (Cloudflare Pages).",
+    "openWebApp": "Otevře online webovou verzi BORKK'S BANGER STUDIO v prohlížeči (bss.berthroch.cz).",
     "downloadDesktopExe": "Stáhne nativní Windows .EXE instalátor s offline samply a podporou VST3/CLAP pluginů.",
     "studioImport": "Importuj MIDI skladbu (.mid) do Piano Rollu, projekt (.bbsproj), SoundFont (.sf2) nebo vlastní audio sampl (.wav/.mp3/.ogg/.flac/.m4a) do zvukové banky.",
     "studioExportMp3": "Vyrenderuje celý mix do komprimovaného MP3 (192 kbps) pro snadné sdílení.",
