@@ -5,6 +5,8 @@ export type SongCollectionId =
   | 'numetal-grunge'
   | 'punk-hype';
 
+export type SongChapterId = 1 | 2 | 3 | 4 | 5;
+export type FingerNumber = 1 | 2 | 3 | 4 | 5;
 export type SongSectionLabel = 'intro' | 'riff' | 'verse' | 'chorus' | 'solo';
 
 export interface SongNoteEvent {
@@ -15,6 +17,7 @@ export interface SongNoteEvent {
   hand: 'right' | 'left';
   velocity: number; // 0..1
   section: SongSectionLabel;
+  finger?: FingerNumber;
 }
 
 export interface SongSectionRange {
@@ -26,12 +29,17 @@ export interface SongSectionRange {
 export interface LearnSong {
   id: string;
   title: string;
+  composer?: string;
   collection: SongCollectionId;
+  chapter?: SongChapterId;
+  lessonNumber?: number;
   difficulty: 1 | 2 | 3 | 4 | 5;
   bpm: number;
   totalBeats: number;
   recommendedPresetId: string;
   keyLabel: string;
+  tipKey?: string;
+  defaultHand?: 'right' | 'both';
   sections: SongSectionRange[];
   notes: SongNoteEvent[];
   isImported?: boolean;

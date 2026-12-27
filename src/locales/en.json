@@ -604,6 +604,75 @@
       "verse": "Verse",
       "chorus": "Chorus",
       "solo": "Solo"
+    },
+    "duolingo": {
+      "pathTab": "My Path",
+      "backToPath": "Back to Path",
+      "step1Listen": "1. Listen",
+      "step2Practice": "2. Practice (Wait)",
+      "step3Challenge": "3. Challenge (3 ★)",
+      "optionsBtn": "Options",
+      "handLabel": "Hand",
+      "defaultTip": "Follow the finger numbers (1 = thumb, 5 = pinky) on the falling notes. In Practice mode the song waits patiently for every key.",
+      "readyToPractice": "Start Practice",
+      "readyForChallenge": "Try Full-Tempo Challenge",
+      "practiceDoneTitle": "Great practice! Ready for the Challenge?",
+      "challengeDoneTitle": "Lesson Complete!",
+      "accuracy": "Accuracy",
+      "tryChallengeNow": "Start 3 ★ Challenge",
+      "heroBadge": "Music Duolingo • Step-by-Step",
+      "heroTitle": "Learn 20 Iconic Melodies Stress-Free",
+      "heroDesc": "Start with 5 white keys, progress through Tetris, Bella Ciao, the 4 magic pop chords, all the way to Für Elise and Moonlight Sonata. Every lesson follows 3 effortless steps: Listen → Practice in Wait Mode → 3-Star Challenge.",
+      "continueBtn": "Continue • Lesson #{{num}}: {{title}}",
+      "chapterLabel": "Chapter {{num}}",
+      "startLesson": "Start Lesson",
+      "replayLesson": "Play Again",
+      "searchSongs": "Search song or composer...",
+      "midiImportHint": "Want to learn any modern pop, rock, or movie hit? Drag & drop any .MID file here (e.g. from BitMidi or MuseScore) and learn it immediately in Wait Mode!"
+    },
+    "chapters": {
+      "c1": {
+        "title": "First 5 Fingers (White Keys C–G)",
+        "desc": "Place your thumb on C4 and rest all 5 fingers on C–D–E–F–G. Zero hand shifting, instant wins in minutes!"
+      },
+      "c2": {
+        "title": "Film, TV & Game Legends",
+        "desc": "Instantly recognizable melodies (Tetris, Bella Ciao, Mountain King, Satie) arranged for self-taught beginners."
+      },
+      "c3": {
+        "title": "Pop & Rock Secrets (4-Chord Hits)",
+        "desc": "The iconic chord loops and riffs powering 90% of famous pop and rock hits."
+      },
+      "c4": {
+        "title": "Legendary Piano Hits (Both Hands)",
+        "desc": "Beloved piano classics (Für Elise, Moonlight Sonata, Swan Lake, Carol of the Bells) step-by-step."
+      },
+      "c5": {
+        "title": "Master Challenges & Concert Finale",
+        "desc": "Faster runs, gothic pipe organ, and full two-handed playing for future Banger Bosses."
+      }
+    },
+    "tips": {
+      "ch1_1": "Put thumb (1) on C4, index (2) on D4, and middle finger (3) on E4. Practice mode waits patiently for every note.",
+      "ch1_2": "Beethoven's Ode to Joy: all 5 fingers stay on C–D–E–F–G. Start with finger 3 on E4 — no hand shift needed!",
+      "ch1_3": "Jingle Bells: stay comfortably in C–G position and feel the catchy three-short + one-long E4 rhythm.",
+      "ch1_4": "When the Saints: joyful climb from C4 (finger 1) through E4–F4 up to G4 (pinky 5). Great for finger independence!",
+      "ch2_5": "Tetris (Korobeiniki): start with pinky (5) on E5 and step downward. Lock in the fingering in Wait Mode first.",
+      "ch2_6": "Bella Ciao: iconic rising hook E4 → A4 → B4 → C5 → A4. Keep it crisp and rhythmic!",
+      "ch2_7": "Hall of the Mountain King: creeping minor motif — watch for the black keys D# and Bb in the middle!",
+      "ch2_8": "Gymnopédie No. 1: slow, gentle, dreamy all-white-key arrangement. Let the grand piano notes ring naturally.",
+      "ch3_9": "The 4 Magic Pop Chords (C–G–Am–F): the foundation of hundreds of hits! Use Options to practice Right Hand first if needed.",
+      "ch3_10": "Pachelbel's Canon: left hand anchors the famous descending bass C–G–A–E–F–C–F–G while right hand sings above.",
+      "ch3_11": "House of the Rising Sun: smooth 6/8 rock broken-chord arpeggios. Keep your wrist relaxed!",
+      "ch3_12": "Rock Power Chords: switched to Overdrive Guitar! In the second half hit both fifth notes (E+B) together.",
+      "ch4_13": "Für Elise: iconic alternation between E5 (finger 5) and D#5 (finger 4). Keep it even and relaxed in Wait Mode.",
+      "ch4_14": "Moonlight Sonata (easy A minor): hypnotic 1–3–5 broken triads. Keep the left-hand bass deep and calm.",
+      "ch4_15": "Swan Lake: soaring opening E5 (finger 5) followed by the dramatic A–B–C–D–E climb.",
+      "ch4_16": "Carol of the Bells: master one 4-note ostinato C5–B4–C5–A4 (fingers 3–2–3–1) and ride the tension!",
+      "ch5_17": "Turkish March: snappy 4-note groups (3–2–1–2–4). Try 70% speed in Options first to nail the crispness!",
+      "ch5_18": "Toccata in D Minor: switched to Cathedral Pipe Organ! Iconic A–G–A mordent cascading into a huge chord.",
+      "ch5_19": "Greensleeves: expressive 3/4 ballad. Watch the leading-tone G# at the cadence.",
+      "ch5_20": "Amazing Grace: concert finale with both hands! Master the right hand first, then bring in the lush left chords."
     }
   },
   "academy": {

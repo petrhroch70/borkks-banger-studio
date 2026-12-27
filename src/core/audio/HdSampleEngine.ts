@@ -291,7 +291,7 @@ export class HdSampleEngine {
     src.buffer = buf;
 
     const gain = ctx.createGain();
-    const vol = Math.max(0.08, Math.min(0.85, velocity01 * 0.72));
+    const vol = Math.max(0.12, Math.min(1.15, velocity01 * 1.05));
     gain.gain.value = vol;
     gain.gain.setValueAtTime(vol, startAt);
 
@@ -420,7 +420,7 @@ export class HdSampleEngine {
           midiKeys,
           isPiano: PIANO_INSTRUMENTS.has(cacheKey),
           isLongDecay: LONG_DECAY_INSTRUMENTS.has(cacheKey),
-          gainScale: isSalamander ? 0.65 : 0.54,
+          gainScale: isSalamander ? 1.1 : 0.92,
         });
 
         this.readyIds.add(cacheKey);
@@ -489,8 +489,8 @@ export class HdSampleEngine {
     const startAt = ctx.currentTime + 0.008;
     const playbackRate = Math.pow(2, (targetPitch - closestMidi) / 12);
     const safeVel = Math.max(0.06, Math.min(1, velocity01));
-    // Clean studio headroom so chords never slam into Tone.Limiter(-1)
-    const targetGain = Math.pow(safeVel, 1.3) * bank.gainScale;
+    // Musical velocity curve with strong, clear volume for laptop speakers before protective Limiter(-1)
+    const targetGain = Math.pow(safeVel, 0.95) * bank.gainScale;
 
     const source = ctx.createBufferSource();
     source.buffer = audioBuf;

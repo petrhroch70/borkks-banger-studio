@@ -604,6 +604,75 @@
       "verse": "Sloka",
       "chorus": "Refrén",
       "solo": "Sólo"
+    },
+    "duolingo": {
+      "pathTab": "Moje Cesta",
+      "backToPath": "Zpět na Cestu",
+      "step1Listen": "1. Poslechni",
+      "step2Practice": "2. Nauč se (Čekat)",
+      "step3Challenge": "3. Výzva (3 ★)",
+      "optionsBtn": "Možnosti",
+      "handLabel": "Ruka",
+      "defaultTip": "Sleduj čísla prstů (1 = palec, 5 = malíček) na padajících notách. V režimu Nauč se skladba vždy počká na tvůj úhoz.",
+      "readyToPractice": "Jdu trénovat",
+      "readyForChallenge": "Zkusit Výzvu v tempu",
+      "practiceDoneTitle": "Skvělý trénink! Teď zkus Výzvu v tempu!",
+      "challengeDoneTitle": "Lekce splněna!",
+      "accuracy": "Přesnost",
+      "tryChallengeNow": "Spustit Výzvu na 3 ★",
+      "heroBadge": "Hudební Duolingo • Krok za krokem",
+      "heroTitle": "Nauč se 20 slavných melodií bez stresu",
+      "heroDesc": "Začni 5 prsty na bílých klávesách, pokračuj přes Tetris, Bella Ciao, 4 popové akordy až k Pro Elišku a Měsíční sonátě. Každá lekce má 3 jasné kroky: Poslechni → Nauč se v čekacím režimu → Výzva na 3 hvězdy.",
+      "continueBtn": "Pokračovat • Lekce #{{num}}: {{title}}",
+      "chapterLabel": "Kapitola {{num}}",
+      "startLesson": "Spustit lekci",
+      "replayLesson": "Zahrát znovu",
+      "searchSongs": "Hledat skladbu nebo autora...",
+      "midiImportHint": "Chceš se naučit jakýkoliv moderní pop, rock nebo filmový hit? Přetáhni sem jakýkoliv soubor .MID (např. z BitMidi nebo MuseScore) a hned se ho naučíš v čekacím režimu!"
+    },
+    "chapters": {
+      "c1": {
+        "title": "Prvních 5 prstů (jen bílé klávesy C–G)",
+        "desc": "Polož palec na C4 a ostatní prsty vedle sebe. Žádné posouvání ruky, okamžitý úspěch během pár minut!"
+      },
+      "c2": {
+        "title": "Filmové, seriálové & herní legendy",
+        "desc": "Okamžitě rozpoznatelné světové melodie (Tetris, Bella Ciao, Král hor, Satie) upravené pro samouky."
+      },
+      "c3": {
+        "title": "Tajemství Popu & Rocku (4-Chord hity)",
+        "desc": "Akordové postupy a riffy, na kterých stojí 90 % slavných popových a rockových skladeb."
+      },
+      "c4": {
+        "title": "Slavné klavírní hity (obě ruce)",
+        "desc": "Ikonické klavírní motivy (Pro Elišku, Měsíční sonáta, Labutí jezero, Carol of the Bells) krok za krokem."
+      },
+      "c5": {
+        "title": "Mistrovské výzvy & koncertní finále",
+        "desc": "Rychlejší pasáže, gotické varhany a plný doprovod obou rukou pro budoucí Banger Bosse."
+      }
+    },
+    "tips": {
+      "ch1_1": "Polož palec (1) na C4, ukazováček (2) na D4 a prostředníček (3) na E4. V čekacím režimu skladba vždy trpělivě počká.",
+      "ch1_2": "Beethovenova Óda na radost: všech 5 prstů leží na C–D–E–F–G. Začni prostředníčkem (3) na E4 — ruka se vůbec nehýbe!",
+      "ch1_3": "Rolničky (Jingle Bells): zůstávej v poloze C–G. Všímej si rytmu tří krátkých a jednoho delšího tónu E4.",
+      "ch1_4": "When the Saints: energický skok z C4 (prst 1) přes E4–F4 až na G4 (malíček 5). Skvělé na uvolnění prstů!",
+      "ch2_5": "Tetris (Korobeiniki): začni malíčkem (5) na E5 a klesej dolů. V čekacím režimu si nejprve pomalu zafixuj prstoklad.",
+      "ch2_6": "Bella Ciao: slavná vzestupná fráze E4 → A4 → B4 → C5 → A4. Hraj lehce a rytmicky!",
+      "ch2_7": "Ve sluji krále hor: temný, stupňující se motiv v A moll. Pozor na černé klávesy D# a Bb uprostřed taktu!",
+      "ch2_8": "Gymnopédie No. 1: hraj pomalu, jemně a zasněně — jen bílé klávesy, nech tóny křídla krásně doznívat.",
+      "ch3_9": "4 magické popové akordy (C–G–Am–F): základ stovek světových hitů! Nejdřív si můžeš v Možnostech zapnout jen Pravou ruku.",
+      "ch3_10": "Pachelbelův Kánon: levá ruka drží slavnou basovou řadu C–G–A–E–F–C–F–G, pravá zpívá klesající melodii.",
+      "ch3_11": "House of the Rising Sun: plynulé rockové rozklady akordů (arpeggia) v 6/8 rytmu. Drž uvolněné zápěstí!",
+      "ch3_12": "Rockové Power Chordy: hraješ zkreslenou kytarou! V druhé půlce zkus stisknout oba tóny kvinty (E+B) najednou.",
+      "ch4_13": "Pro Elišku: ikonické střídání E5 (prst 5) a D#5 (prst 4). Hraj klidně a rovnoměrně v čekacím režimu.",
+      "ch4_14": "Měsíční sonáta (snadná v A moll): hypnotické tří-tónové rozklady (1–3–5). Nech levou ruku znít tiše a hluboce.",
+      "ch4_15": "Labutí jezero: dlouhý zpěvný začátek na E5 (prst 5), pak rychlý výstup A–B–C–D–E.",
+      "ch4_16": "Carol of the Bells: nauč se jediný 4tónový vzor C5–B4–C5–A4 (prsty 3–2–3–1) a pak ho jen opakuj se stoupajícím napětím!",
+      "ch5_17": "Turecký pochod: krátké ostré skupiny 4 tónů (3–2–1–2–4). Začni pomalu na 70 % rychlosti v Možnostech!",
+      "ch5_18": "Toccata v d moll: přepnuto na chrámové varhany! Dramatický trylek A–G–A a klesající stupnice do mohutného akordu.",
+      "ch5_19": "Greensleeves: nádherná valčíková melodie ve 3/4 taktu. Dávej pozor na citlivý tón G# v závěru fráze.",
+      "ch5_20": "Amazing Grace: závěrečné koncertní finále oběma rukama. Nejdřív zvládni pravou ruku, pak přidej doprovod levé!"
     }
   },
   "academy": {

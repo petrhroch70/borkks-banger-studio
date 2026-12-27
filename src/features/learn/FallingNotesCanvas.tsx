@@ -263,7 +263,12 @@ export function FallingNotesCanvas({
   // Reset simulation when song or resetToken changes
   useEffect(() => {
     const sim = simRef.current;
-    sim.currentBeat = propsRef.current.loopEnabled ? propsRef.current.loopStartBeat - 2 : -4;
+    const cfg = propsRef.current;
+    sim.currentBeat = cfg.loopEnabled
+      ? cfg.loopStartBeat - 1.5
+      : cfg.waitMode || cfg.demoListenMode
+        ? -0.75
+        : -4;
     sim.lastDrumEighth = -999;
     sim.lastCountdownBeat = -999;
     sim.judgedIds.clear();
@@ -754,18 +759,82 @@ export function FallingNotesCanvas({
         }
         ctx.shadowBlur = 0;
 
-        // Crisp readable label inside falling bar (PC shortcut key or note name)
+        // Crisp readable label + finger number badge (1-5) inside falling bar
         if (isPlayer && rw >= 18 && clampedH >= 16) {
           const pcKey = cfg.virtualMidiEnabled
             ? getPcKeyForMidi(n.midi, cfg.virtualOctave)
             : null;
           const noteLabel = pcKey ?? NOTE_NAMES[((n.midi % 12) + 12) % 12] ?? '';
+          const bottomY = Math.min(hitLineY - 5, clampedTop + clampedH - 5);
+
+          if (n.finger && clampedH >= 32 && rw >= 22) {
+            // Circular finger-number badge at top of note bar (Simply Piano / Duolingo style)
+            const badgeY = clampedTop + 12;
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.arc(rx + rw / 2, badgeY, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(n.finger), rx + rw / 2, badgeY + 3.5);
+          }
+
           ctx.fillStyle = '#09090b';
           ctx.font = `900 ${rw >= 28 ? 12 : 10}px sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText(noteLabel, rx + rw / 2, Math.min(hitLineY - 5, clampedTop + clampedH - 5));
+          const textStr =
+            n.finger && clampedH < 32 ? `${n.finger}:${noteLabel}` : noteLabel;
+          ctx.fillText(textStr, rx + rw / 2, bottomY);
         }
         ctx.restore();
+      }
+
+      // Flowkey / Duolingo pulsing pointer bubble right above waiting key(s) in Wait Mode
+      if (sim.waitingForNotes.size > 0) {
+        const pulse = Math.sin(now / 160) * 5;
+        for (const waitMidi of sim.waitingForNotes) {
+          const rect = keyRectForMidi(waitMidi);
+          const cx = Math.max(54, Math.min(w - 54, rect.x + rect.width / 2));
+          const waitingNoteObj = cfg.song.notes.find(
+            (n) =>
+              n.midi === waitMidi &&
+              !sim.judgedIds.has(n.id) &&
+              Math.abs(n.startBeat - sim.currentBeat) <= 0.35
+          );
+          const pcKey = cfg.virtualMidiEnabled
+            ? getPcKeyForMidi(waitMidi, cfg.virtualOctave)
+            : null;
+          const fingerPart = waitingNoteObj?.finger ? ` • P${waitingNoteObj.finger}` : '';
+          const pcPart = pcKey ? ` [${pcKey}]` : '';
+          const promptText = `${formatMidiNote(waitMidi)}${fingerPart}${pcPart}`;
+
+          const pillW = Math.max(76, promptText.length * 7.5 + 18);
+          const pillH = 26;
+          const pillY = hitLineY - 52 + pulse;
+
+          ctx.save();
+          ctx.fillStyle = '#facc15';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.roundRect(cx - pillW / 2, pillY, pillW, pillH, 9);
+          ctx.fill();
+          // Downward pointer triangle
+          ctx.beginPath();
+          ctx.moveTo(cx - 7, pillY + pillH - 1);
+          ctx.lineTo(cx + 7, pillY + pillH - 1);
+          ctx.lineTo(cx, pillY + pillH + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = '#09090b';
+          ctx.font = '900 12px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(promptText, cx, pillY + 17);
+          ctx.restore();
+        }
       }
 
       // Glowing Arcade Hit Line
@@ -926,8 +995,8 @@ export function FallingNotesCanvas({
         ctx.restore();
       }
 
-      // --- 3 - 2 - 1 - GO! COUNTDOWN OVERLAY ---
-      if (cfg.playing && sim.currentBeat < 0 && sim.currentBeat >= -4) {
+      // --- 3 - 2 - 1 - GO! COUNTDOWN OVERLAY (Challenge / Arcade mode only) ---
+      if (cfg.playing && !cfg.waitMode && !cfg.demoListenMode && sim.currentBeat < 0 && sim.currentBeat >= -4) {
         const step = Math.ceil(-sim.currentBeat); // 4->3->2->1
         const label = step >= 2 ? String(step - 1) : 'GO!';
         const frac = ((-sim.currentBeat) % 1 + 1) % 1;

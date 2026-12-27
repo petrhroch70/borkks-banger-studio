@@ -1,228 +1,779 @@
 import type {
+  FingerNumber,
   LearnSong,
+  SongChapterId,
   SongCollectionId,
   SongNoteEvent,
   SongSectionLabel,
   SongSectionRange,
 } from './types';
 
-interface SongBlueprint {
-  id: string;
-  title: string;
-  collection: SongCollectionId;
-  difficulty: 1 | 2 | 3 | 4 | 5;
-  bpm: number;
-  rootMidi: number; // e.g. 64 (E4)
-  scale: readonly number[]; // intervals from root
-  chordRoots: readonly number[]; // scale degree offsets per 4-beat bar (length 4)
-  presetId: string;
-  keyLabel: string;
-  style: 'boss' | 'ambient' | 'haunted' | 'metal' | 'grunge' | 'punk' | 'classic-cc0';
-  seed: number;
-}
+const PITCH_MAP: Readonly<Record<string, number>> = {
+  C: 0,
+  'C#': 1,
+  Db: 1,
+  D: 2,
+  'D#': 3,
+  Eb: 3,
+  E: 4,
+  F: 5,
+  'F#': 6,
+  Gb: 6,
+  G: 7,
+  'G#': 8,
+  Ab: 8,
+  A: 9,
+  'A#': 10,
+  Bb: 10,
+  B: 11,
+};
 
-const MINOR_SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15] as const;
-const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16] as const;
-const HARMONIC_MINOR = [0, 2, 3, 5, 7, 8, 11, 12, 14, 15] as const;
-const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10, 12, 13, 15] as const;
-const PENTATONIC_MINOR = [0, 3, 5, 7, 10, 12, 15, 17] as const;
-
-function scaleNote(root: number, scale: readonly number[], degree: number): number {
-  const len = scale.length;
-  const wrapped = ((degree % len) + len) % len;
-  const octShift = Math.floor(degree / len) * 12;
-  return root + (scale[wrapped] ?? 0) + octShift;
+function toMidi(noteName: string): number {
+  const m = /^([A-G][#b]?)(-?\d)$/.exec(noteName.trim());
+  if (!m) throw new Error(`Invalid note name: ${noteName}`);
+  const pitch = PITCH_MAP[m[1]!]!;
+  const oct = Number(m[2]);
+  return (oct + 1) * 12 + pitch;
 }
 
 /**
- * Composes deterministic, musically structured 12-bar (48-beat) songs with distinct
- * Intro, Riff/Verse, Chorus, and Solo sections and separate Left/Right hand parts.
+ * Compact sequential step format:
+ * - [noteOrChord, durationBeats, finger?]
+ *   where noteOrChord is a note string ('E4'), an array of chord notes (['C4','E4','G4']),
+ *   or null for a rest.
  */
-function composeSong(bp: SongBlueprint): LearnSong {
+type StepItem = readonly [string | readonly string[] | null, number, FingerNumber?];
+
+interface HandcraftedSongSpec {
+  id: string;
+  title: string;
+  composer: string;
+  chapter: SongChapterId;
+  lessonNumber: number;
+  collection: SongCollectionId;
+  difficulty: 1 | 2 | 3 | 4 | 5;
+  bpm: number;
+  keyLabel: string;
+  tipKey: string;
+  defaultHand: 'right' | 'both';
+  recommendedPresetId?: string;
+  rightSteps: readonly StepItem[];
+  leftSteps?: readonly StepItem[];
+}
+
+function buildHandcraftedSong(spec: HandcraftedSongSpec): LearnSong {
   const notes: SongNoteEvent[] = [];
   let seq = 0;
-  const push = (
-    midi: number,
-    startBeat: number,
-    durationBeats: number,
+
+  const compileTrack = (
+    steps: readonly StepItem[],
     hand: 'right' | 'left',
-    section: SongSectionLabel,
-    velocity = 0.84
-  ) => {
-    notes.push({
-      id: `${bp.id}-${++seq}`,
-      midi: Math.max(36, Math.min(92, midi)),
-      startBeat,
-      durationBeats,
-      hand,
-      velocity,
-      section,
-    });
+    velocity: number
+  ): number => {
+    let cursor = 0;
+    for (const [pitch, dur, finger] of steps) {
+      if (pitch !== null) {
+        const list = Array.isArray(pitch) ? pitch : [pitch];
+        const sec: SongSectionLabel =
+          cursor < 8 ? 'intro' : cursor < 24 ? 'verse' : 'chorus';
+        for (const p of list) {
+          notes.push({
+            id: `${spec.id}-${hand[0]}-${++seq}`,
+            midi: toMidi(p),
+            startBeat: cursor,
+            durationBeats: Math.max(0.25, dur * 0.92),
+            hand,
+            velocity,
+            section: sec,
+            finger: list.length === 1 ? finger : undefined,
+          });
+        }
+      }
+      cursor += dur;
+    }
+    return cursor;
   };
 
+  const rightTotal = compileTrack(spec.rightSteps, 'right', 0.88);
+  const leftTotal = spec.leftSteps ? compileTrack(spec.leftSteps, 'left', 0.72) : 0;
+  const totalBeats = Math.max(8, Math.ceil(Math.max(rightTotal, leftTotal) / 4) * 4);
+
+  notes.sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
+
+  const mid = Math.floor(totalBeats / 2);
   const sections: SongSectionRange[] = [
-    { label: 'intro', startBeat: 0, endBeat: 12 },
-    { label: bp.style === 'metal' || bp.style === 'grunge' ? 'riff' : 'verse', startBeat: 12, endBeat: 24 },
-    { label: 'chorus', startBeat: 24, endBeat: 36 },
-    { label: 'solo', startBeat: 36, endBeat: 48 },
+    { label: 'intro', startBeat: 0, endBeat: Math.min(8, totalBeats) },
+    { label: 'verse', startBeat: Math.min(8, totalBeats), endBeat: mid },
+    { label: 'chorus', startBeat: mid, endBeat: totalBeats },
   ];
 
-  // Musical motif patterns indexed by seed
-  const motifA = [
-    [0, 2, 4, 3, 2, 4, 5, 4],
-    [0, 0, 4, 3, 2, 1, 2, 0],
-    [4, 3, 2, 0, 2, 4, 7, 5],
-    [0, 3, 2, 4, 5, 4, 3, 2],
-    [0, 4, 7, 5, 4, 2, 3, 0],
-  ][bp.seed % 5]!;
-
-  const chorusMotif = [
-    [7, 7, 5, 4, 5, 7, 8, 7],
-    [4, 5, 7, 4, 5, 4, 2, 0],
-    [7, 5, 4, 3, 4, 5, 7, 4],
-    [5, 7, 8, 7, 5, 4, 3, 2],
-  ][bp.seed % 4]!;
-
-  const totalBars = 12;
-  for (let bar = 0; bar < totalBars; bar += 1) {
-    const barStart = bar * 4;
-    const sec = sections.find((s) => barStart >= s.startBeat && barStart < s.endBeat) ?? sections[0]!;
-    const chordDeg = bp.chordRoots[bar % bp.chordRoots.length] ?? 0;
-    const bassRoot = scaleNote(bp.rootMidi - 12, bp.scale, chordDeg);
-    const fifth = bassRoot + 7;
-
-    // LEFT HAND: Power chords / arpeggio / driving rock bass according to style & difficulty
-    if (bp.style === 'ambient' || bp.style === 'haunted') {
-      push(bassRoot, barStart, 2, 'left', sec.label, 0.62);
-      push(fifth, barStart + 2, 2, 'left', sec.label, 0.58);
-      if (bp.difficulty >= 3) {
-        push(bassRoot + 12, barStart + 3, 1, 'left', sec.label, 0.55);
-      }
-    } else if (bp.style === 'metal' || bp.style === 'punk') {
-      // Driving power chords (root + 5th)
-      const step = bp.difficulty >= 4 ? 1 : 2;
-      for (let b = 0; b < 4; b += step) {
-        push(bassRoot, barStart + b, step * 0.85, 'left', sec.label, 0.86);
-        if (bp.difficulty >= 2) {
-          push(fifth, barStart + b, step * 0.85, 'left', sec.label, 0.82);
-        }
-      }
-    } else {
-      // Syncopated groove / boss bass
-      push(bassRoot, barStart, 1.5, 'left', sec.label, 0.8);
-      push(fifth, barStart + 1.5, 1, 'left', sec.label, 0.76);
-      push(bassRoot, barStart + 2.5, 1.5, 'left', sec.label, 0.82);
-    }
-
-    // RIGHT HAND: Structured melody matching section & difficulty
-    const activeMotif = sec.label === 'chorus' ? chorusMotif : motifA;
-    if (sec.label === 'intro') {
-      // Sparse memorable hook
-      const step = bp.difficulty <= 2 ? 2 : 1;
-      for (let b = 0; b < 4; b += step) {
-        const deg = activeMotif[(bar * 2 + b) % activeMotif.length]! + (chordDeg > 3 ? 1 : 0);
-        push(scaleNote(bp.rootMidi, bp.scale, deg), barStart + b, step * 0.9, 'right', sec.label, 0.78);
-      }
-    } else if (sec.label === 'riff' || sec.label === 'verse') {
-      const sub = bp.difficulty >= 3 ? 0.5 : 1;
-      for (let b = 0; b < 4; b += sub) {
-        if (bp.style === 'grunge' && b === 1.5) continue; // breathing syncopation
-        const idx = Math.floor(b / sub);
-        const deg = activeMotif[(idx + bar) % activeMotif.length]!;
-        push(scaleNote(bp.rootMidi, bp.scale, deg), barStart + b, sub * 0.85, 'right', sec.label, 0.84);
-      }
-    } else if (sec.label === 'chorus') {
-      // Anthemic chorus melody + optional harmony note on higher difficulties
-      const step = bp.difficulty >= 4 ? 0.5 : 1;
-      for (let b = 0; b < 4; b += step) {
-        const idx = Math.floor(b / step);
-        const deg = chorusMotif[(idx + bar) % chorusMotif.length]!;
-        const topNote = scaleNote(bp.rootMidi, bp.scale, deg);
-        push(topNote, barStart + b, step * 0.9, 'right', sec.label, 0.92);
-        if (bp.difficulty >= 4 && b % 2 === 0) {
-          push(topNote - 5, barStart + b, 1, 'right', sec.label, 0.78);
-        }
-      }
-    } else {
-      // Solo / Finale section
-      const step = bp.difficulty >= 3 ? 0.5 : 1;
-      for (let b = 0; b < 4; b += step) {
-        const idx = Math.floor(b / step);
-        const deg = ((idx + bp.seed + bar * 2) % 8) + (bar >= 10 ? 2 : 0);
-        push(scaleNote(bp.rootMidi, bp.scale, deg), barStart + b, step * 0.82, 'right', sec.label, 0.94);
-      }
-    }
-  }
-
   return {
-    id: bp.id,
-    title: bp.title,
-    collection: bp.collection,
-    difficulty: bp.difficulty,
-    bpm: bp.bpm,
-    totalBeats: 48,
-    recommendedPresetId: bp.presetId,
-    keyLabel: bp.keyLabel,
+    id: spec.id,
+    title: spec.title,
+    composer: spec.composer,
+    chapter: spec.chapter,
+    lessonNumber: spec.lessonNumber,
+    collection: spec.collection,
+    difficulty: spec.difficulty,
+    bpm: spec.bpm,
+    totalBeats,
+    recommendedPresetId: spec.recommendedPresetId ?? 'hd-splendid-grand',
+    keyLabel: spec.keyLabel,
+    tipKey: spec.tipKey,
+    defaultHand: spec.defaultHand,
     sections,
-    notes: notes.sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi),
+    notes,
   };
 }
 
-const BLUEPRINTS: readonly SongBlueprint[] = [
-  // === 1. Pixel & Boss Battles (10) ===
-  { id: 'px-01', title: 'Heart of Determination', collection: 'pixel-boss', difficulty: 1, bpm: 118, rootMidi: 62, scale: MINOR_SCALE, chordRoots: [0, 5, 3, 4], presetId: 'determination-square', keyLabel: 'D min', style: 'boss', seed: 0 },
-  { id: 'px-02', title: 'Skeleton Sprint', collection: 'pixel-boss', difficulty: 3, bpm: 136, rootMidi: 62, scale: MINOR_SCALE, chordRoots: [0, 6, 5, 4], presetId: 'boss-battle-lead', keyLabel: 'D min', style: 'boss', seed: 1 },
-  { id: 'px-03', title: 'Cyber Queen Gambit', collection: 'pixel-boss', difficulty: 2, bpm: 126, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 3, 5, 4], presetId: 'determination-square', keyLabel: 'E min', style: 'boss', seed: 2 },
-  { id: 'px-04', title: 'Final Save Point', collection: 'pixel-boss', difficulty: 1, bpm: 102, rootMidi: 60, scale: MAJOR_SCALE, chordRoots: [0, 4, 5, 3], presetId: 'fm-bell-pluck', keyLabel: 'C maj', style: 'ambient', seed: 3 },
-  { id: 'px-05', title: '8-Bit Dungeon Rush', collection: 'pixel-boss', difficulty: 3, bpm: 142, rootMidi: 69, scale: MINOR_SCALE, chordRoots: [0, 5, 6, 4], presetId: 'determination-square', keyLabel: 'A min', style: 'boss', seed: 4 },
-  { id: 'px-06', title: 'Neon Knight Duel', collection: 'pixel-boss', difficulty: 4, bpm: 148, rootMidi: 64, scale: HARMONIC_MINOR, chordRoots: [0, 3, 5, 4], presetId: 'boss-battle-lead', keyLabel: 'E h.min', style: 'boss', seed: 5 },
-  { id: 'px-07', title: 'Glitch Castle Siege', collection: 'pixel-boss', difficulty: 4, bpm: 152, rootMidi: 67, scale: MINOR_SCALE, chordRoots: [0, 6, 3, 4], presetId: 'glitch-metallic-lead', keyLabel: 'G min', style: 'boss', seed: 6 },
-  { id: 'px-08', title: 'Starlight Overworld', collection: 'pixel-boss', difficulty: 2, bpm: 114, rootMidi: 65, scale: MAJOR_SCALE, chordRoots: [0, 3, 4, 0], presetId: 'snes-retro-brass', keyLabel: 'F maj', style: 'boss', seed: 7 },
-  { id: 'px-09', title: 'Crimson Soul Arena', collection: 'pixel-boss', difficulty: 5, bpm: 158, rootMidi: 62, scale: HARMONIC_MINOR, chordRoots: [0, 5, 4, 0], presetId: 'boss-battle-lead', keyLabel: 'D h.min', style: 'boss', seed: 8 },
-  { id: 'px-10', title: 'Hyper-Pixel Finale', collection: 'pixel-boss', difficulty: 5, bpm: 162, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 5, 6, 4], presetId: 'epic-boss-strings', keyLabel: 'E min', style: 'boss', seed: 9 },
+/**
+ * 20 authentic, handcrafted famous melodies & self-taught beginner lessons organized into
+ * 5 "Music Duolingo" chapters (each with accurate pitches, rhythms, and 1–5 fingerings).
+ * 100% legally clean (Public Domain classics, folk/rock standards & iconic chord progressions).
+ */
+export const STARTER_LEARN_SONGS: readonly LearnSong[] = [
+  // =========================================================================
+  // CHAPTER 1: FIRST 5 FINGERS (C4–G4 white keys only — ZERO hand shifting!)
+  // =========================================================================
+  buildHandcraftedSong({
+    id: 'ch1-first-3-notes',
+    title: 'První 3 tóny (C–D–E)',
+    composer: 'Warm-Up Lekce 1',
+    chapter: 1,
+    lessonNumber: 1,
+    collection: 'voxel-haunted',
+    difficulty: 1,
+    bpm: 84,
+    keyLabel: 'C dur',
+    tipKey: 'learn.tips.ch1_1',
+    defaultHand: 'right',
+    rightSteps: [
+      ['C4', 1, 1], ['D4', 1, 2], ['E4', 2, 3],
+      ['C4', 1, 1], ['D4', 1, 2], ['E4', 2, 3],
+      ['E4', 1, 3], ['D4', 1, 2], ['C4', 1, 1], ['D4', 1, 2],
+      ['E4', 1, 3], ['E4', 1, 3], ['E4', 2, 3],
+      ['D4', 1, 2], ['D4', 1, 2], ['D4', 2, 2],
+      ['E4', 1, 3], ['D4', 1, 2], ['C4', 2, 1],
+    ],
+    leftSteps: [
+      ['C3', 4, 5], ['C3', 4, 5], ['C3', 4, 5],
+      ['C3', 4, 5], ['G2', 4, 1], ['C3', 4, 5],
+    ],
+  }),
 
-  // === 2. Voxel Ambient & Haunted Keys (7) ===
-  { id: 'vx-01', title: 'Sunrise Over Voxels', collection: 'voxel-haunted', difficulty: 1, bpm: 78, rootMidi: 60, scale: MAJOR_SCALE, chordRoots: [0, 5, 3, 4], presetId: 'voxel-felt-piano', keyLabel: 'C maj', style: 'ambient', seed: 10 },
-  { id: 'vx-02', title: 'Rainy Blocky Cabin', collection: 'voxel-haunted', difficulty: 1, bpm: 84, rootMidi: 65, scale: MAJOR_SCALE, chordRoots: [0, 4, 5, 3], presetId: 'voxel-felt-piano', keyLabel: 'F maj', style: 'ambient', seed: 11 },
-  { id: 'vx-03', title: 'Midnight Music Box', collection: 'voxel-haunted', difficulty: 2, bpm: 92, rootMidi: 69, scale: HARMONIC_MINOR, chordRoots: [0, 3, 5, 4], presetId: 'haunted-music-box', keyLabel: 'A h.min', style: 'haunted', seed: 12 },
-  { id: 'vx-04', title: 'Pizzeria Basement', collection: 'voxel-haunted', difficulty: 3, bpm: 108, rootMidi: 62, scale: HARMONIC_MINOR, chordRoots: [0, 5, 4, 0], presetId: 'creepy-toy-piano', keyLabel: 'D h.min', style: 'haunted', seed: 13 },
-  { id: 'vx-05', title: 'Static Corridor', collection: 'voxel-haunted', difficulty: 3, bpm: 112, rootMidi: 64, scale: PHRYGIAN, chordRoots: [0, 1, 0, 4], presetId: 'haunted-choir-pad', keyLabel: 'E phr', style: 'haunted', seed: 14 },
-  { id: 'vx-06', title: 'Lanterns in the Fog', collection: 'voxel-haunted', difficulty: 2, bpm: 86, rootMidi: 67, scale: MAJOR_SCALE, chordRoots: [0, 5, 3, 4], presetId: 'warm-ambient-pad', keyLabel: 'G maj', style: 'ambient', seed: 15 },
-  { id: 'vx-07', title: 'Animatronic Breakdown', collection: 'voxel-haunted', difficulty: 4, bpm: 128, rootMidi: 64, scale: HARMONIC_MINOR, chordRoots: [0, 5, 1, 4], presetId: 'haunted-music-box', keyLabel: 'E h.min', style: 'metal', seed: 16 },
+  buildHandcraftedSong({
+    id: 'ch1-ode-to-joy',
+    title: 'Óda na radost (Ode to Joy)',
+    composer: 'L. van Beethoven',
+    chapter: 1,
+    lessonNumber: 2,
+    collection: 'voxel-haunted',
+    difficulty: 1,
+    bpm: 96,
+    keyLabel: 'C dur',
+    tipKey: 'learn.tips.ch1_2',
+    defaultHand: 'right',
+    rightSteps: [
+      // Phrase 1
+      ['E4', 1, 3], ['E4', 1, 3], ['F4', 1, 4], ['G4', 1, 5],
+      ['G4', 1, 5], ['F4', 1, 4], ['E4', 1, 3], ['D4', 1, 2],
+      ['C4', 1, 1], ['C4', 1, 1], ['D4', 1, 2], ['E4', 1, 3],
+      ['E4', 1.5, 3], ['D4', 0.5, 2], ['D4', 2, 2],
+      // Phrase 2
+      ['E4', 1, 3], ['E4', 1, 3], ['F4', 1, 4], ['G4', 1, 5],
+      ['G4', 1, 5], ['F4', 1, 4], ['E4', 1, 3], ['D4', 1, 2],
+      ['C4', 1, 1], ['C4', 1, 1], ['D4', 1, 2], ['E4', 1, 3],
+      ['D4', 1.5, 2], ['C4', 0.5, 1], ['C4', 2, 1],
+    ],
+    leftSteps: [
+      ['C3', 4, 5], ['G3', 4, 1], ['C3', 4, 5], ['G3', 4, 1],
+      ['C3', 4, 5], ['G3', 4, 1], ['C3', 2, 5], ['G3', 2, 1], ['C3', 4, 5],
+    ],
+  }),
 
-  // === 3. Classic Metal & Hard Rock (10) ===
-  { id: 'mt-01', title: 'Iron Gallop', collection: 'classic-metal', difficulty: 2, bpm: 136, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 5, 6, 0], presetId: 'heavy-power-chord', keyLabel: 'E min', style: 'metal', seed: 17 },
-  { id: 'mt-02', title: 'Thunder Power Riff', collection: 'classic-metal', difficulty: 1, bpm: 118, rootMidi: 69, scale: PENTATONIC_MINOR, chordRoots: [0, 3, 4, 0], presetId: 'heavy-power-chord', keyLabel: 'A min', style: 'metal', seed: 18 },
-  { id: 'mt-03', title: 'Highway Overdrive', collection: 'classic-metal', difficulty: 2, bpm: 132, rootMidi: 64, scale: PENTATONIC_MINOR, chordRoots: [0, 6, 5, 4], presetId: 'rock-organ', keyLabel: 'E min', style: 'metal', seed: 19 },
-  { id: 'mt-04', title: 'Black Fortress', collection: 'classic-metal', difficulty: 3, bpm: 126, rootMidi: 62, scale: PHRYGIAN, chordRoots: [0, 1, 6, 0], presetId: 'heavy-power-chord', keyLabel: 'D phr', style: 'metal', seed: 20 },
-  { id: 'mt-05', title: 'Valhalla Twin Lead', collection: 'classic-metal', difficulty: 4, bpm: 146, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 5, 3, 4], presetId: 'moog-fat-lead', keyLabel: 'E min', style: 'metal', seed: 21 },
-  { id: 'mt-06', title: 'Toccata Metal Edition (CC0)', collection: 'classic-metal', difficulty: 4, bpm: 132, rootMidi: 62, scale: HARMONIC_MINOR, chordRoots: [0, 4, 5, 4], presetId: 'gothic-pipe-organ', keyLabel: 'D h.min', style: 'classic-cc0', seed: 22 },
-  { id: 'mt-07', title: 'Moonlight Shred (CC0)', collection: 'classic-metal', difficulty: 3, bpm: 124, rootMidi: 61, scale: HARMONIC_MINOR, chordRoots: [0, 6, 3, 4], presetId: 'grand-piano', keyLabel: 'C# min', style: 'classic-cc0', seed: 23 },
-  { id: 'mt-08', title: 'Hall of the Metal King (CC0)', collection: 'classic-metal', difficulty: 2, bpm: 138, rootMidi: 59, scale: MINOR_SCALE, chordRoots: [0, 4, 0, 5], presetId: 'heavy-power-chord', keyLabel: 'B min', style: 'classic-cc0', seed: 24 },
-  { id: 'mt-09', title: 'Steel Dragon Solo', collection: 'classic-metal', difficulty: 5, bpm: 156, rootMidi: 64, scale: HARMONIC_MINOR, chordRoots: [0, 5, 6, 4], presetId: 'boss-battle-lead', keyLabel: 'E h.min', style: 'metal', seed: 25 },
-  { id: 'mt-10', title: 'Arena Encore', collection: 'classic-metal', difficulty: 3, bpm: 128, rootMidi: 67, scale: MAJOR_SCALE, chordRoots: [0, 4, 5, 3], presetId: 'rock-organ', keyLabel: 'G maj', style: 'metal', seed: 26 },
+  buildHandcraftedSong({
+    id: 'ch1-jingle-bells',
+    title: 'Rolničky (Jingle Bells)',
+    composer: 'J. L. Pierpont',
+    chapter: 1,
+    lessonNumber: 3,
+    collection: 'punk-hype',
+    difficulty: 1,
+    bpm: 108,
+    keyLabel: 'C dur',
+    tipKey: 'learn.tips.ch1_3',
+    defaultHand: 'right',
+    rightSteps: [
+      ['E4', 1, 3], ['E4', 1, 3], ['E4', 2, 3],
+      ['E4', 1, 3], ['E4', 1, 3], ['E4', 2, 3],
+      ['E4', 1, 3], ['G4', 1, 5], ['C4', 1.5, 1], ['D4', 0.5, 2],
+      ['E4', 4, 3],
+      ['F4', 1, 4], ['F4', 1, 4], ['F4', 1.5, 4], ['F4', 0.5, 4],
+      ['F4', 1, 4], ['E4', 1, 3], ['E4', 1, 3], ['E4', 1, 3],
+      ['E4', 1, 3], ['D4', 1, 2], ['D4', 1, 2], ['E4', 1, 3],
+      ['D4', 2, 2], ['G4', 2, 5],
+      ['E4', 1, 3], ['E4', 1, 3], ['E4', 2, 3],
+      ['E4', 1, 3], ['G4', 1, 5], ['C4', 1.5, 1], ['D4', 0.5, 2],
+      ['C4', 4, 1],
+    ],
+    leftSteps: [
+      ['C3', 4, 5], ['C3', 4, 5], ['C3', 4, 5], ['C3', 4, 5],
+      ['F3', 4, 2], ['C3', 4, 5], ['G3', 4, 1], ['G3', 4, 1],
+      ['C3', 4, 5], ['G3', 4, 1], ['C3', 4, 5],
+    ],
+  }),
 
-  // === 4. Nu-Metal & Grunge (10) ===
-  { id: 'ng-01', title: 'Drop-D Bounce', collection: 'numetal-grunge', difficulty: 1, bpm: 104, rootMidi: 62, scale: PHRYGIAN, chordRoots: [0, 1, 0, 6], presetId: 'drop-d-numetal-chug', keyLabel: 'D phr', style: 'grunge', seed: 27 },
-  { id: 'ng-02', title: 'Seattle Rain Verse', collection: 'numetal-grunge', difficulty: 1, bpm: 112, rootMidi: 69, scale: MINOR_SCALE, chordRoots: [0, 5, 3, 6], presetId: 'clean-indie-grunge', keyLabel: 'A min', style: 'grunge', seed: 28 },
-  { id: 'ng-03', title: 'Quiet-Loud Explosion', collection: 'numetal-grunge', difficulty: 2, bpm: 118, rootMidi: 65, scale: MINOR_SCALE, chordRoots: [0, 3, 5, 6], presetId: 'seattle-grunge-fuzz', keyLabel: 'F min', style: 'grunge', seed: 29 },
-  { id: 'ng-04', title: 'Industrial Pit', collection: 'numetal-grunge', difficulty: 3, bpm: 110, rootMidi: 64, scale: PHRYGIAN, chordRoots: [0, 1, 3, 1], presetId: 'drop-d-numetal-chug', keyLabel: 'E phr', style: 'grunge', seed: 30 },
-  { id: 'ng-05', title: 'Rusty Chains Groove', collection: 'numetal-grunge', difficulty: 2, bpm: 106, rootMidi: 62, scale: MINOR_SCALE, chordRoots: [0, 6, 5, 4], presetId: 'gritty-grunge-bass', keyLabel: 'D min', style: 'grunge', seed: 31 },
-  { id: 'ng-06', title: 'Flannel Anthem', collection: 'numetal-grunge', difficulty: 2, bpm: 122, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 3, 6, 5], presetId: 'seattle-grunge-fuzz', keyLabel: 'E min', style: 'grunge', seed: 32 },
-  { id: 'ng-07', title: 'Down-Tuned Detonation', collection: 'numetal-grunge', difficulty: 4, bpm: 114, rootMidi: 60, scale: PHRYGIAN, chordRoots: [0, 1, 6, 4], presetId: 'drop-d-numetal-chug', keyLabel: 'C phr', style: 'metal', seed: 33 },
-  { id: 'ng-08', title: 'Shadow Distortion', collection: 'numetal-grunge', difficulty: 3, bpm: 108, rootMidi: 67, scale: MINOR_SCALE, chordRoots: [0, 5, 4, 3], presetId: 'dark-industrial-drone', keyLabel: 'G min', style: 'grunge', seed: 34 },
-  { id: 'ng-09', title: 'Concrete Basement', collection: 'numetal-grunge', difficulty: 4, bpm: 116, rootMidi: 62, scale: PHRYGIAN, chordRoots: [0, 1, 0, 5], presetId: 'acid-reese-bass', keyLabel: 'D phr', style: 'grunge', seed: 35 },
-  { id: 'ng-10', title: 'Static Rage Chorus', collection: 'numetal-grunge', difficulty: 5, bpm: 124, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 5, 1, 4], presetId: 'drop-d-numetal-chug', keyLabel: 'E min', style: 'metal', seed: 36 },
+  buildHandcraftedSong({
+    id: 'ch1-when-the-saints',
+    title: 'When the Saints Go Marching In',
+    composer: 'Traditional Jazz/Pop',
+    chapter: 1,
+    lessonNumber: 4,
+    collection: 'punk-hype',
+    difficulty: 1,
+    bpm: 112,
+    keyLabel: 'C dur',
+    tipKey: 'learn.tips.ch1_4',
+    defaultHand: 'right',
+    rightSteps: [
+      [null, 1], ['C4', 1, 1], ['E4', 1, 3], ['F4', 1, 4],
+      ['G4', 4, 5],
+      [null, 1], ['C4', 1, 1], ['E4', 1, 3], ['F4', 1, 4],
+      ['G4', 4, 5],
+      [null, 1], ['C4', 1, 1], ['E4', 1, 3], ['F4', 1, 4],
+      ['G4', 2, 5], ['E4', 2, 3],
+      ['C4', 2, 1], ['E4', 2, 3],
+      ['D4', 4, 2],
+      [null, 1], ['E4', 1, 3], ['E4', 1, 3], ['D4', 1, 2],
+      ['C4', 3, 1], ['C4', 1, 1],
+      ['E4', 2, 3], ['G4', 2, 5],
+      ['G4', 1, 5], ['F4', 3, 4],
+      [null, 1], ['E4', 1, 3], ['F4', 1, 4], ['G4', 1, 5],
+      ['E4', 2, 3], ['C4', 2, 1],
+      ['D4', 2, 2], ['C4', 2, 1],
+    ],
+    leftSteps: [
+      [null, 4], ['C3', 4, 5], ['C3', 4, 5], ['C3', 4, 5],
+      ['C3', 4, 5], ['C3', 4, 5], ['C3', 4, 5], ['G3', 4, 1],
+      ['G3', 4, 1], ['C3', 4, 5], ['C3', 4, 5], ['F3', 4, 2],
+      ['F3', 4, 2], ['C3', 4, 5], ['G3', 2, 1], ['C3', 2, 5],
+    ],
+  }),
 
-  // === 5. New Punk & Hype Anthems (8) ===
-  { id: 'pk-01', title: 'Skatepark 175', collection: 'punk-hype', difficulty: 2, bpm: 168, rootMidi: 64, scale: MAJOR_SCALE, chordRoots: [0, 4, 5, 3], presetId: 'punk-overdrive-lead', keyLabel: 'E maj', style: 'punk', seed: 37 },
-  { id: 'pk-02', title: 'Three-Chord Riot', collection: 'punk-hype', difficulty: 1, bpm: 154, rootMidi: 69, scale: MAJOR_SCALE, chordRoots: [0, 3, 4, 0], presetId: 'punk-overdrive-lead', keyLabel: 'A maj', style: 'punk', seed: 38 },
-  { id: 'pk-03', title: 'Victory Royale Drop', collection: 'punk-hype', difficulty: 2, bpm: 128, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 5, 6, 4], presetId: 'festival-supersaw', keyLabel: 'E min', style: 'boss', seed: 39 },
-  { id: 'pk-04', title: 'Neon Festival Hype', collection: 'punk-hype', difficulty: 3, bpm: 132, rootMidi: 67, scale: MAJOR_SCALE, chordRoots: [0, 4, 5, 3], presetId: 'festival-supersaw', keyLabel: 'G maj', style: 'boss', seed: 40 },
-  { id: 'pk-05', title: 'Suburban Blitz', collection: 'punk-hype', difficulty: 3, bpm: 172, rootMidi: 60, scale: MAJOR_SCALE, chordRoots: [0, 4, 5, 3], presetId: 'punk-overdrive-lead', keyLabel: 'C maj', style: 'punk', seed: 41 },
-  { id: 'pk-06', title: 'Midnight Pop-Punk', collection: 'punk-hype', difficulty: 2, bpm: 160, rootMidi: 62, scale: MAJOR_SCALE, chordRoots: [0, 4, 5, 3], presetId: '80s-saw-brass', keyLabel: 'D maj', style: 'punk', seed: 42 },
-  { id: 'pk-07', title: 'Turbo Crowd Surf', collection: 'punk-hype', difficulty: 4, bpm: 178, rootMidi: 64, scale: MINOR_SCALE, chordRoots: [0, 5, 3, 4], presetId: 'punk-overdrive-lead', keyLabel: 'E min', style: 'punk', seed: 43 },
-  { id: 'pk-08', title: 'Boss Lobby Hype', collection: 'punk-hype', difficulty: 5, bpm: 140, rootMidi: 65, scale: MINOR_SCALE, chordRoots: [0, 5, 6, 4], presetId: 'cyberpunk-arp', keyLabel: 'F min', style: 'boss', seed: 44 },
+  // =========================================================================
+  // CHAPTER 2: ICONIC FILM, SERIES & GAME MELODIES
+  // =========================================================================
+  buildHandcraftedSong({
+    id: 'ch2-tetris-korobeiniki',
+    title: 'Tetris Theme (Korobeiniki)',
+    composer: 'Nikolai Nekrasov (1861)',
+    chapter: 2,
+    lessonNumber: 5,
+    collection: 'pixel-boss',
+    difficulty: 2,
+    bpm: 116,
+    keyLabel: 'A moll',
+    tipKey: 'learn.tips.ch2_5',
+    defaultHand: 'right',
+    rightSteps: [
+      ['E5', 1, 5], ['B4', 0.5, 2], ['C5', 0.5, 3], ['D5', 1, 4], ['C5', 0.5, 3], ['B4', 0.5, 2],
+      ['A4', 1, 1], ['A4', 0.5, 1], ['C5', 0.5, 3], ['E5', 1, 5], ['D5', 0.5, 4], ['C5', 0.5, 3],
+      ['B4', 1.5, 2], ['C5', 0.5, 3], ['D5', 1, 4], ['E5', 1, 5],
+      ['C5', 1, 3], ['A4', 1, 1], ['A4', 2, 1],
+      [null, 0.5], ['D5', 1, 4], ['F5', 0.5, 5], ['A5', 1, 5], ['G5', 0.5, 4], ['F5', 0.5, 3],
+      ['E5', 1.5, 3], ['C5', 0.5, 1], ['E5', 1, 3], ['D5', 0.5, 2], ['C5', 0.5, 1],
+      ['B4', 1, 2], ['B4', 0.5, 2], ['C5', 0.5, 3], ['D5', 1, 4], ['E5', 1, 5],
+      ['C5', 1, 3], ['A4', 1, 1], ['A4', 2, 1],
+    ],
+    leftSteps: [
+      ['E3', 2, 5], ['E3', 2, 5], ['A3', 2, 2], ['A3', 2, 2],
+      ['E3', 2, 5], ['E3', 2, 5], ['A3', 2, 2], ['A3', 2, 2],
+      ['D3', 2, 5], ['D3', 2, 5], ['C3', 2, 5], ['C3', 2, 5],
+      ['E3', 2, 5], ['E3', 2, 5], ['A3', 2, 2], ['A3', 2, 2],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch2-bella-ciao',
+    title: 'Bella Ciao (Papírový dům)',
+    composer: 'Traditional Italian',
+    chapter: 2,
+    lessonNumber: 6,
+    collection: 'punk-hype',
+    difficulty: 2,
+    bpm: 112,
+    keyLabel: 'A moll',
+    tipKey: 'learn.tips.ch2_6',
+    defaultHand: 'right',
+    rightSteps: [
+      ['E4', 0.5, 1], ['A4', 0.5, 2], ['B4', 0.5, 3], ['C5', 0.5, 4], ['A4', 2, 2],
+      ['E4', 0.5, 1], ['A4', 0.5, 2], ['B4', 0.5, 3], ['C5', 0.5, 4], ['A4', 2, 2],
+      ['E4', 0.5, 1], ['A4', 0.5, 2], ['B4', 0.5, 3], ['C5', 1, 4], ['B4', 0.5, 3], ['A4', 0.5, 2], ['C5', 0.5, 4],
+      ['B4', 0.5, 3], ['A4', 0.5, 2], ['E5', 1, 5], ['E5', 1, 5], ['E5', 1, 5],
+      ['D5', 0.5, 4], ['E5', 0.5, 5], ['F5', 0.5, 5], ['F5', 2.5, 5],
+      ['F5', 0.5, 5], ['E5', 0.5, 4], ['D5', 0.5, 3], ['F5', 0.5, 5], ['E5', 2, 4],
+      ['E5', 0.5, 5], ['D5', 0.5, 4], ['C5', 0.5, 3], ['B4', 1, 2], ['E5', 1, 5], ['B4', 0.5, 2],
+      ['C5', 1, 3], ['A4', 3, 1],
+    ],
+    leftSteps: [
+      ['A2', 2, 5], ['E3', 2, 1], ['A2', 2, 5], ['E3', 2, 1],
+      ['A2', 2, 5], ['E3', 2, 1], ['A2', 2, 5], ['A2', 2, 5],
+      ['D3', 2, 4], ['A3', 2, 1], ['A2', 2, 5], ['E3', 2, 1],
+      ['E3', 2, 1], ['E3', 2, 1], ['A2', 4, 5],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch2-mountain-king',
+    title: 'Ve sluji krále hor (Mountain King)',
+    composer: 'Edvard Grieg',
+    chapter: 2,
+    lessonNumber: 7,
+    collection: 'classic-metal',
+    difficulty: 2,
+    bpm: 108,
+    keyLabel: 'A moll',
+    tipKey: 'learn.tips.ch2_7',
+    defaultHand: 'right',
+    rightSteps: [
+      // Famous creeping chromatic motif (transposed to easy A minor!)
+      ['A3', 0.5, 1], ['B3', 0.5, 2], ['C4', 0.5, 3], ['D4', 0.5, 4], ['E4', 0.5, 5], ['C4', 0.5, 3], ['E4', 1, 5],
+      ['D#4', 0.5, 4], ['B3', 0.5, 2], ['D#4', 1, 4], ['D4', 0.5, 4], ['Bb3', 0.5, 2], ['D4', 1, 4],
+      ['A3', 0.5, 1], ['B3', 0.5, 2], ['C4', 0.5, 3], ['D4', 0.5, 4], ['E4', 0.5, 5], ['C4', 0.5, 3], ['E4', 0.5, 5], ['A4', 0.5, 5],
+      ['G4', 0.5, 4], ['E4', 0.5, 2], ['C4', 0.5, 1], ['E4', 0.5, 2], ['G4', 2, 4],
+      // Repeat one octave higher with excitement
+      ['A4', 0.5, 1], ['B4', 0.5, 2], ['C5', 0.5, 3], ['D5', 0.5, 4], ['E5', 0.5, 5], ['C5', 0.5, 3], ['E5', 1, 5],
+      ['D#5', 0.5, 4], ['B4', 0.5, 2], ['D#5', 1, 4], ['D5', 0.5, 4], ['Bb4', 0.5, 2], ['D5', 1, 4],
+      ['A4', 0.5, 1], ['B4', 0.5, 2], ['C5', 0.5, 3], ['D5', 0.5, 4], ['E5', 0.5, 5], ['C5', 0.5, 3], ['E5', 0.5, 5], ['A5', 0.5, 5],
+      ['G5', 0.5, 4], ['E5', 0.5, 2], ['C5', 0.5, 1], ['E5', 0.5, 2], ['A4', 2, 1],
+    ],
+    leftSteps: [
+      ['A2', 1, 5], ['E3', 1, 1], ['A2', 1, 5], ['E3', 1, 1],
+      ['E2', 2, 5], ['G2', 2, 3],
+      ['A2', 1, 5], ['E3', 1, 1], ['A2', 1, 5], ['E3', 1, 1],
+      ['C3', 2, 3], ['G2', 2, 5],
+      ['A2', 1, 5], ['E3', 1, 1], ['A2', 1, 5], ['E3', 1, 1],
+      ['E2', 2, 5], ['G2', 2, 3],
+      ['A2', 1, 5], ['E3', 1, 1], ['C3', 2, 3], ['A2', 4, 5],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch2-gymnopedie',
+    title: 'Gymnopédie No. 1 (Filmové piano)',
+    composer: 'Erik Satie',
+    chapter: 2,
+    lessonNumber: 8,
+    collection: 'voxel-haunted',
+    difficulty: 2,
+    bpm: 78,
+    keyLabel: 'D dur / C dur',
+    tipKey: 'learn.tips.ch2_8',
+    defaultHand: 'right',
+    rightSteps: [
+      // Transposed gently to C major (all white keys!) so any beginner plays Satie in 2 minutes
+      [null, 3], [null, 3],
+      [null, 1], ['E5', 1, 4], ['G5', 1, 5],
+      ['F5', 1, 4], ['E5', 1, 3], ['B4', 1, 1],
+      ['A4', 1, 1], ['B4', 1, 2], ['C5', 1, 3],
+      ['G4', 3, 1],
+      ['E4', 3, 1],
+      [null, 1], ['E5', 1, 4], ['G5', 1, 5],
+      ['F5', 1, 4], ['E5', 1, 3], ['B4', 1, 1],
+      ['A4', 1, 1], ['B4', 1, 2], ['C5', 1, 3],
+      ['G4', 3, 1],
+      ['C5', 3, 3],
+    ],
+    leftSteps: [
+      ['F2', 1, 5], [['A3', 'C4', 'E4'], 2],
+      ['C3', 1, 5], [['G3', 'B3', 'E4'], 2],
+      ['F2', 1, 5], [['A3', 'C4', 'E4'], 2],
+      ['C3', 1, 5], [['G3', 'B3', 'E4'], 2],
+      ['F2', 1, 5], [['A3', 'C4', 'E4'], 2],
+      ['C3', 1, 5], [['G3', 'B3', 'E4'], 2],
+      ['F2', 1, 5], [['A3', 'C4', 'E4'], 2],
+      ['C3', 1, 5], [['G3', 'B3', 'E4'], 2],
+      ['F2', 1, 5], [['A3', 'C4', 'E4'], 2],
+      ['C3', 1, 5], [['G3', 'B3', 'E4'], 2],
+      ['F2', 1, 5], [['A3', 'C4', 'E4'], 2],
+      ['C3', 1, 5], [['G3', 'B3', 'E4'], 2],
+    ],
+  }),
+
+  // =========================================================================
+  // CHAPTER 3: POP & ROCK SECRETS (4-Chord Hits & Iconic Riff Patterns)
+  // =========================================================================
+  buildHandcraftedSong({
+    id: 'ch3-four-chord-pop',
+    title: '4 magické popové akordy (C–G–Am–F)',
+    composer: 'Pop / Rock Masterclass',
+    chapter: 3,
+    lessonNumber: 9,
+    collection: 'punk-hype',
+    difficulty: 2,
+    bpm: 94,
+    keyLabel: 'C dur',
+    tipKey: 'learn.tips.ch3_9',
+    defaultHand: 'both',
+    rightSteps: [
+      // Catchy anthem pop melody over I - V - vi - IV (basis of Let It Be, Someone Like You, etc.)
+      ['E4', 1, 3], ['G4', 1, 5], ['G4', 1, 5], ['E4', 1, 3],
+      ['D4', 1, 2], ['G4', 1, 5], ['G4', 1, 5], ['D4', 1, 2],
+      ['E4', 1, 3], ['A4', 1, 5], ['G4', 1, 4], ['E4', 1, 3],
+      ['F4', 1, 4], ['E4', 1, 3], ['D4', 1, 2], ['C4', 1, 1],
+      // Chorus lift
+      ['G4', 1.5, 4], ['A4', 0.5, 5], ['G4', 1, 4], ['E4', 1, 2],
+      ['G4', 1.5, 4], ['A4', 0.5, 5], ['G4', 1, 4], ['D4', 1, 1],
+      ['A4', 1.5, 5], ['G4', 0.5, 4], ['E4', 1, 2], ['C4', 1, 1],
+      ['F4', 1, 3], ['G4', 1, 4], ['E4', 2, 2],
+    ],
+    leftSteps: [
+      ['C3', 2, 5], ['C3', 2, 5], ['G2', 2, 5], ['G2', 2, 5],
+      ['A2', 2, 4], ['A2', 2, 4], ['F2', 2, 5], ['F2', 2, 5],
+      [['C3', 'G3'], 4], [['G2', 'D3'], 4],
+      [['A2', 'E3'], 4], [['F2', 'C3'], 4],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch3-canon-in-c',
+    title: 'Pachelbelův Kánon v C dur',
+    composer: 'Johann Pachelbel',
+    chapter: 3,
+    lessonNumber: 10,
+    collection: 'voxel-haunted',
+    difficulty: 2,
+    bpm: 88,
+    keyLabel: 'C dur',
+    tipKey: 'learn.tips.ch3_10',
+    defaultHand: 'both',
+    rightSteps: [
+      ['E5', 2, 5], ['D5', 2, 4], ['C5', 2, 3], ['B4', 2, 2],
+      ['A4', 2, 1], ['G4', 2, 1], ['A4', 2, 2], ['B4', 2, 3],
+      // Classic gentle eighth-note variation
+      ['E5', 1, 5], ['C5', 1, 3], ['D5', 1, 4], ['B4', 1, 2],
+      ['C5', 1, 3], ['A4', 1, 1], ['B4', 1, 2], ['G4', 1, 1],
+      ['A4', 1, 2], ['F4', 1, 1], ['G4', 1, 2], ['E4', 1, 1],
+      ['F4', 1, 2], ['A4', 1, 4], ['G4', 1, 3], ['B4', 1, 5],
+      ['C5', 4, 5],
+    ],
+    leftSteps: [
+      ['C3', 2, 3], ['G2', 2, 5], ['A2', 2, 4], ['E2', 2, 5],
+      ['F2', 2, 5], ['C3', 2, 2], ['F2', 2, 5], ['G2', 2, 4],
+      ['C3', 2, 3], ['G2', 2, 5], ['A2', 2, 4], ['E2', 2, 5],
+      ['F2', 2, 5], ['C3', 2, 2], ['F2', 2, 5], ['G2', 2, 4],
+      ['C3', 4, 3],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch3-house-rising-sun',
+    title: 'House of the Rising Sun',
+    composer: 'Traditional Folk / Rock',
+    chapter: 3,
+    lessonNumber: 11,
+    collection: 'numetal-grunge',
+    difficulty: 3,
+    bpm: 102,
+    keyLabel: 'A moll (6/8)',
+    tipKey: 'learn.tips.ch3_11',
+    defaultHand: 'both',
+    rightSteps: [
+      // Iconic broken-chord arpeggio intro (Am - C - D - F - Am - E - Am)
+      ['A4', 0.5, 1], ['C5', 0.5, 2], ['E5', 0.5, 4], ['A5', 0.5, 5], ['E5', 0.5, 4], ['C5', 0.5, 2],
+      ['G4', 0.5, 1], ['C5', 0.5, 2], ['E5', 0.5, 4], ['G5', 0.5, 5], ['E5', 0.5, 4], ['C5', 0.5, 2],
+      ['A4', 0.5, 1], ['D5', 0.5, 2], ['F#5', 0.5, 4], ['A5', 0.5, 5], ['F#5', 0.5, 4], ['D5', 0.5, 2],
+      ['A4', 0.5, 1], ['C5', 0.5, 2], ['F5', 0.5, 4], ['A5', 0.5, 5], ['F5', 0.5, 4], ['C5', 0.5, 2],
+      ['A4', 0.5, 1], ['C5', 0.5, 2], ['E5', 0.5, 4], ['A5', 0.5, 5], ['E5', 0.5, 4], ['C5', 0.5, 2],
+      ['G#4', 0.5, 1], ['B4', 0.5, 2], ['E5', 0.5, 4], ['G#5', 0.5, 5], ['E5', 0.5, 4], ['B4', 0.5, 2],
+      ['A4', 0.5, 1], ['C5', 0.5, 2], ['E5', 0.5, 4], ['A5', 1.5, 5],
+    ],
+    leftSteps: [
+      ['A2', 3, 5], ['C3', 3, 3], ['D3', 3, 2], ['F2', 3, 5],
+      ['A2', 3, 4], ['E2', 3, 5], ['A2', 3, 4],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch3-rock-power-chords',
+    title: 'Rock & Metal Power Chordy (E5–G5–A5)',
+    composer: 'Rock / Metal Riff Lab',
+    chapter: 3,
+    lessonNumber: 12,
+    collection: 'classic-metal',
+    difficulty: 3,
+    bpm: 118,
+    keyLabel: 'E moll',
+    tipKey: 'learn.tips.ch3_12',
+    defaultHand: 'both',
+    recommendedPresetId: 'hd-overdrive-guitar',
+    rightSteps: [
+      // Classic rock stadium power-chord anthem riff
+      ['E4', 1, 1], ['G4', 1, 2], ['A4', 1.5, 3], ['E4', 0.5, 1],
+      ['G4', 1, 2], ['B4', 0.5, 4], ['A4', 2.5, 3],
+      ['E4', 1, 1], ['G4', 1, 2], ['A4', 1.5, 3], ['G4', 0.5, 2],
+      ['E4', 4, 1],
+      // Double-stop power chords in right hand
+      [['E4', 'B4'], 1], [['E4', 'B4'], 1], [['G4', 'D5'], 1], [['A4', 'E5'], 1],
+      [['G4', 'D5'], 1], [['A4', 'E5'], 1], [['B4', 'F#5'], 2],
+      [['E4', 'B4'], 1], [['G4', 'D5'], 1], [['A4', 'E5'], 1], [['G4', 'D5'], 1],
+      [['E4', 'B4'], 4],
+    ],
+    leftSteps: [
+      ['E2', 2, 5], ['G2', 2, 3], ['A2', 2, 2], ['A2', 2, 2],
+      ['E2', 2, 5], ['G2', 2, 3], ['E2', 4, 5],
+      [['E2', 'B2'], 2], [['G2', 'D3'], 2], [['A2', 'E3'], 2], [['B2', 'F#3'], 2],
+      [['E2', 'B2'], 2], [['G2', 'D3'], 2], [['E2', 'B2'], 4],
+    ],
+  }),
+
+  // =========================================================================
+  // CHAPTER 4: LEGENDARY PIANO HITS (Both Hands Step-by-Step)
+  // =========================================================================
+  buildHandcraftedSong({
+    id: 'ch4-fur-elise',
+    title: 'Pro Elišku (Für Elise)',
+    composer: 'L. van Beethoven',
+    chapter: 4,
+    lessonNumber: 13,
+    collection: 'voxel-haunted',
+    difficulty: 3,
+    bpm: 96,
+    keyLabel: 'A moll',
+    tipKey: 'learn.tips.ch4_13',
+    defaultHand: 'right',
+    rightSteps: [
+      ['E5', 0.5, 5], ['D#5', 0.5, 4], ['E5', 0.5, 5], ['D#5', 0.5, 4], ['E5', 0.5, 5], ['B4', 0.5, 2], ['D5', 0.5, 4], ['C5', 0.5, 3],
+      ['A4', 1.5, 1], ['C4', 0.5, 1], ['E4', 0.5, 2], ['A4', 0.5, 4],
+      ['B4', 1.5, 5], ['E4', 0.5, 1], ['G#4', 0.5, 2], ['B4', 0.5, 4],
+      ['C5', 1.5, 5], ['E4', 0.5, 1], ['E5', 0.5, 5], ['D#5', 0.5, 4],
+      ['E5', 0.5, 5], ['D#5', 0.5, 4], ['E5', 0.5, 5], ['B4', 0.5, 2], ['D5', 0.5, 4], ['C5', 0.5, 3],
+      ['A4', 1.5, 1], ['C4', 0.5, 1], ['E4', 0.5, 2], ['A4', 0.5, 4],
+      ['B4', 1.5, 5], ['E4', 0.5, 1], ['C5', 0.5, 4], ['B4', 0.5, 3],
+      ['A4', 2, 2],
+    ],
+    leftSteps: [
+      [null, 4],
+      ['A2', 0.5, 5], ['E3', 0.5, 2], ['A3', 2, 1],
+      ['E2', 0.5, 5], ['E3', 0.5, 2], ['G#3', 2, 1],
+      ['A2', 0.5, 5], ['E3', 0.5, 2], ['A3', 2, 1],
+      [null, 3],
+      ['A2', 0.5, 5], ['E3', 0.5, 2], ['A3', 2, 1],
+      ['E2', 0.5, 5], ['E3', 0.5, 2], ['G#3', 2, 1],
+      ['A2', 2, 5],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch4-moonlight-sonata',
+    title: 'Měsíční sonáta (Moonlight Sonata)',
+    composer: 'L. van Beethoven',
+    chapter: 4,
+    lessonNumber: 14,
+    collection: 'voxel-haunted',
+    difficulty: 3,
+    bpm: 72,
+    keyLabel: 'A moll (snadná)',
+    tipKey: 'learn.tips.ch4_14',
+    defaultHand: 'both',
+    rightSteps: [
+      // Hypnotic triplet-feel broken chords transposed cleanly to A minor (no 4 sharps!)
+      ['E4', 0.5, 1], ['A4', 0.5, 3], ['C5', 0.5, 5], ['E4', 0.5, 1], ['A4', 0.5, 3], ['C5', 0.5, 5], ['E4', 0.5, 1], ['A4', 0.5, 3],
+      ['E4', 0.5, 1], ['A4', 0.5, 3], ['C5', 0.5, 5], ['E4', 0.5, 1], ['A4', 0.5, 3], ['C5', 0.5, 5], ['E4', 0.5, 1], ['A4', 0.5, 3],
+      ['F4', 0.5, 1], ['A4', 0.5, 3], ['C5', 0.5, 5], ['F4', 0.5, 1], ['A4', 0.5, 3], ['D5', 0.5, 5], ['F4', 0.5, 1], ['A4', 0.5, 3],
+      ['E4', 0.5, 1], ['G#4', 0.5, 2], ['B4', 0.5, 4], ['E4', 0.5, 1], ['A4', 0.5, 3], ['C5', 0.5, 5], ['E4', 0.5, 1], ['A4', 0.5, 3],
+      ['E5', 2, 5], ['E5', 1.5, 5], ['E5', 0.5, 5], ['E5', 2, 5], ['D5', 2, 4],
+      ['C5', 2, 3], ['B4', 2, 2], ['A4', 4, 1],
+    ],
+    leftSteps: [
+      ['A2', 4, 5], ['G2', 4, 5], ['F2', 2, 5], ['D2', 2, 5],
+      ['E2', 2, 5], ['A2', 2, 4], ['A2', 4, 5], ['G2', 4, 5],
+      ['F2', 2, 5], ['E2', 2, 5], ['A2', 4, 5],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch4-swan-lake',
+    title: 'Labutí jezero (Swan Lake)',
+    composer: 'P. I. Čajkovskij',
+    chapter: 4,
+    lessonNumber: 15,
+    collection: 'voxel-haunted',
+    difficulty: 3,
+    bpm: 88,
+    keyLabel: 'A moll',
+    tipKey: 'learn.tips.ch4_15',
+    defaultHand: 'both',
+    rightSteps: [
+      ['E5', 2, 5], ['A4', 0.5, 1], ['B4', 0.5, 2], ['C5', 0.5, 3], ['D5', 0.5, 4],
+      ['E5', 1.5, 5], ['C5', 0.5, 3], ['E5', 1.5, 5], ['C5', 0.5, 3],
+      ['E5', 1.5, 5], ['A4', 0.5, 1], ['C5', 0.5, 3], ['A4', 0.5, 1], ['F4', 0.5, 1], ['C5', 0.5, 4],
+      ['A4', 3, 2], [null, 1],
+      ['E5', 2, 5], ['A4', 0.5, 1], ['B4', 0.5, 2], ['C5', 0.5, 3], ['D5', 0.5, 4],
+      ['E5', 1.5, 5], ['C5', 0.5, 3], ['G5', 1.5, 5], ['F5', 0.5, 4],
+      ['E5', 1.5, 3], ['D5', 0.5, 2], ['C5', 1, 2], ['B4', 1, 1],
+      ['A4', 4, 1],
+    ],
+    leftSteps: [
+      ['A2', 2, 5], ['E3', 2, 1], ['A2', 2, 5], ['E3', 2, 1],
+      ['F2', 2, 5], ['C3', 2, 1], ['A2', 4, 4],
+      ['A2', 2, 5], ['E3', 2, 1], ['C3', 2, 3], ['G2', 2, 5],
+      ['D3', 2, 2], ['E2', 2, 5], ['A2', 4, 4],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch4-carol-of-bells',
+    title: 'Carol of the Bells (Rock Classic)',
+    composer: 'M. Leontovyč',
+    chapter: 4,
+    lessonNumber: 16,
+    collection: 'classic-metal',
+    difficulty: 3,
+    bpm: 132,
+    keyLabel: 'A moll (3/4)',
+    tipKey: 'learn.tips.ch4_16',
+    defaultHand: 'both',
+    rightSteps: [
+      // Iconic 4-note ostinato!
+      ['C5', 1, 3], ['B4', 0.5, 2], ['C5', 0.5, 3], ['A4', 1, 1],
+      ['C5', 1, 3], ['B4', 0.5, 2], ['C5', 0.5, 3], ['A4', 1, 1],
+      ['C5', 1, 3], ['B4', 0.5, 2], ['C5', 0.5, 3], ['A4', 1, 1],
+      ['C5', 1, 3], ['B4', 0.5, 2], ['C5', 0.5, 3], ['A4', 1, 1],
+      // Soaring high climax
+      ['E5', 1, 5], ['D5', 0.5, 4], ['E5', 0.5, 5], ['C5', 1, 3],
+      ['E5', 1, 5], ['D5', 0.5, 4], ['E5', 0.5, 5], ['C5', 1, 3],
+      ['A5', 1, 5], ['A5', 0.5, 5], ['G5', 0.5, 4], ['F5', 1, 3],
+      ['E5', 1, 3], ['E5', 0.5, 3], ['D5', 0.5, 2], ['C5', 1, 1],
+      ['D5', 1, 3], ['D5', 0.5, 3], ['E5', 0.5, 4], ['D5', 0.5, 3], ['C5', 0.5, 2],
+      ['C5', 1, 3], ['B4', 0.5, 2], ['C5', 0.5, 3], ['A4', 1, 1],
+    ],
+    leftSteps: [
+      ['A3', 3, 1], ['G3', 3, 2], ['F3', 3, 3], ['E3', 3, 4],
+      ['A3', 3, 1], ['G3', 3, 2], ['F3', 3, 3], ['E3', 3, 4],
+      ['D3', 3, 5], ['A2', 3, 5],
+    ],
+  }),
+
+  // =========================================================================
+  // CHAPTER 5: MASTER CHALLENGES
+  // =========================================================================
+  buildHandcraftedSong({
+    id: 'ch5-turkish-march',
+    title: 'Turecký pochod (Rondo Alla Turca)',
+    composer: 'W. A. Mozart',
+    chapter: 5,
+    lessonNumber: 17,
+    collection: 'pixel-boss',
+    difficulty: 4,
+    bpm: 112,
+    keyLabel: 'A moll',
+    tipKey: 'learn.tips.ch5_17',
+    defaultHand: 'both',
+    rightSteps: [
+      ['B4', 0.5, 3], ['A4', 0.5, 2], ['G#4', 0.5, 1], ['A4', 0.5, 2], ['C5', 1, 4], [null, 1],
+      ['D5', 0.5, 4], ['C5', 0.5, 3], ['B4', 0.5, 2], ['C5', 0.5, 3], ['E5', 1, 5], [null, 1],
+      ['F5', 0.5, 4], ['E5', 0.5, 3], ['D#5', 0.5, 2], ['E5', 0.5, 3],
+      ['B5', 0.5, 5], ['A5', 0.5, 4], ['G#5', 0.5, 3], ['A5', 0.5, 4],
+      ['B5', 0.5, 5], ['A5', 0.5, 4], ['G#5', 0.5, 3], ['A5', 0.5, 4], ['C6', 2, 5],
+      ['A5', 1, 4], ['C6', 1, 5], ['B5', 1, 4], ['A5', 1, 3], ['G5', 1, 2], ['A5', 1, 3], ['E5', 2, 1],
+    ],
+    leftSteps: [
+      [null, 2], ['A2', 1, 5], [['A3', 'C4'], 1],
+      [null, 2], ['A2', 1, 5], [['A3', 'C4'], 1],
+      [null, 2], ['A2', 1, 5], [['A3', 'C4'], 1],
+      ['A2', 1, 5], [['A3', 'C4'], 1], ['A2', 1, 5], [['A3', 'C4'], 1],
+      ['F2', 2, 5], ['G2', 2, 4], ['C3', 2, 2], ['E3', 2, 1],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch5-toccata-dm',
+    title: 'Toccata v d moll (Gothic Organ)',
+    composer: 'J. S. Bach',
+    chapter: 5,
+    lessonNumber: 18,
+    collection: 'classic-metal',
+    difficulty: 4,
+    bpm: 92,
+    keyLabel: 'D moll',
+    tipKey: 'learn.tips.ch5_18',
+    defaultHand: 'both',
+    recommendedPresetId: 'hd-church-organ',
+    rightSteps: [
+      // Legendary Gothic Toccata opening!
+      ['A5', 0.5, 5], ['G5', 0.5, 4], ['A5', 2, 5],
+      ['G5', 0.5, 4], ['F5', 0.5, 3], ['E5', 0.5, 2], ['D5', 0.5, 1], ['C#5', 1, 2], ['D5', 2, 3],
+      ['A4', 0.5, 5], ['G4', 0.5, 4], ['A4', 2, 5],
+      ['G4', 0.5, 4], ['F4', 0.5, 3], ['E4', 0.5, 2], ['D4', 0.5, 1], ['C#4', 1, 2], ['D4', 2, 3],
+      // Dramatic diminished climb
+      ['C#4', 0.5, 1], ['E4', 0.5, 2], ['G4', 0.5, 3], ['Bb4', 0.5, 4], ['C#5', 1, 5], ['E5', 1, 5],
+      [['D4', 'F4', 'A4', 'D5'], 4],
+    ],
+    leftSteps: [
+      ['D2', 3, 5], [null, 5],
+      ['D2', 3, 5], [null, 5],
+      ['A2', 4, 5], [['D2', 'A2', 'D3'], 4],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch5-greensleeves',
+    title: 'Greensleeves (Fantasy Ballad)',
+    composer: 'Traditional English',
+    chapter: 5,
+    lessonNumber: 19,
+    collection: 'voxel-haunted',
+    difficulty: 4,
+    bpm: 94,
+    keyLabel: 'A moll (3/4)',
+    tipKey: 'learn.tips.ch5_19',
+    defaultHand: 'both',
+    rightSteps: [
+      ['A4', 1, 1], ['C5', 2, 2], ['D5', 1, 3], ['E5', 1.5, 4], ['F5', 0.5, 5], ['E5', 1, 4],
+      ['D5', 2, 3], ['B4', 1, 2], ['G4', 1.5, 1], ['A4', 0.5, 2], ['B4', 1, 3],
+      ['C5', 2, 4], ['A4', 1, 2], ['A4', 1.5, 2], ['G#4', 0.5, 1], ['A4', 1, 2],
+      ['B4', 2, 3], ['G#4', 1, 2], ['E4', 2, 1],
+      ['A4', 1, 1], ['C5', 2, 2], ['D5', 1, 3], ['E5', 1.5, 4], ['F5', 0.5, 5], ['E5', 1, 4],
+      ['D5', 2, 3], ['B4', 1, 2], ['G4', 1.5, 1], ['A4', 0.5, 2], ['B4', 1, 3],
+      ['C5', 1.5, 4], ['B4', 0.5, 3], ['A4', 1, 2], ['G#4', 1.5, 1], ['F#4', 0.5, 1], ['G#4', 1, 2],
+      ['A4', 3, 2],
+    ],
+    leftSteps: [
+      [null, 1], ['A2', 3, 5], ['A2', 3, 5], ['G2', 3, 5], ['G2', 3, 5],
+      ['F2', 3, 5], ['F2', 3, 5], ['E2', 3, 5], ['E2', 2, 5],
+      ['A2', 3, 5], ['A2', 3, 5], ['G2', 3, 5], ['G2', 3, 5],
+      ['F2', 3, 5], ['E2', 3, 5], ['A2', 3, 5],
+    ],
+  }),
+
+  buildHandcraftedSong({
+    id: 'ch5-amazing-grace',
+    title: 'Amazing Grace (Koncertní finále)',
+    composer: 'Traditional',
+    chapter: 5,
+    lessonNumber: 20,
+    collection: 'voxel-haunted',
+    difficulty: 4,
+    bpm: 86,
+    keyLabel: 'C dur (3/4)',
+    tipKey: 'learn.tips.ch5_20',
+    defaultHand: 'both',
+    rightSteps: [
+      ['G4', 1, 1], ['C5', 2, 3], ['E5', 0.5, 5], ['C5', 0.5, 3],
+      ['E5', 2, 5], ['D5', 1, 4], ['C5', 2, 3], ['A4', 1, 2],
+      ['G4', 2, 1], ['G4', 1, 1], ['C5', 2, 3], ['E5', 0.5, 5], ['C5', 0.5, 3],
+      ['E5', 2, 5], ['D5', 1, 4], ['G5', 3, 5],
+      ['E5', 1, 3], ['G5', 1.5, 5], ['E5', 0.5, 3], ['C5', 1, 2],
+      ['E5', 2, 4], ['D5', 1, 3], ['C5', 2, 2], ['A4', 1, 1],
+      ['G4', 2, 1], ['G4', 1, 1], ['C5', 2, 3], ['E5', 0.5, 5], ['C5', 0.5, 3],
+      ['E5', 2, 5], ['D5', 1, 4], ['C5', 3, 3],
+    ],
+    leftSteps: [
+      [null, 1], [['C3', 'G3'], 3], [['C3', 'G3'], 3], [['F2', 'C3'], 3],
+      [['C3', 'G3'], 3], [['C3', 'G3'], 3], [['G2', 'D3'], 3], [['G2', 'D3'], 3],
+      [['C3', 'G3'], 3], [['C3', 'G3'], 3], [['F2', 'C3'], 3],
+      [['C3', 'G3'], 3], [['G2', 'D3'], 3], [['C3', 'G3'], 3],
+    ],
+  }),
 ];
-
-export const STARTER_LEARN_SONGS: readonly LearnSong[] = BLUEPRINTS.map(composeSong);
