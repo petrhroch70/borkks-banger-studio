@@ -1,4 +1,4 @@
-name: Deploy Web App to Cloudflare (bss.berthroch.cz)
+name: Deploy Web App to Cloudflare (bbs.petrhroch.cz)
 
 on:
   workflow_dispatch:
@@ -31,7 +31,7 @@ jobs:
           npm test
           npm run build
 
-      - name: Deploy Static Assets + Custom Domain (bss.berthroch.cz) via cf CLI
+      - name: Deploy Static Assets + Custom Domain (bbs.petrhroch.cz) via cf CLI
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

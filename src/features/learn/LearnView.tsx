@@ -741,7 +741,7 @@ export function LearnView() {
                   <button
                     type="button"
                     onClick={() => {
-                      const url = `https://bss.berthroch.cz/?song=${encodeURIComponent(activeSong.id)}&beat=${lastResult.accuracyPercent}`;
+                      const url = `https://bbs.petrhroch.cz/?song=${encodeURIComponent(activeSong.id)}&beat=${lastResult.accuracyPercent}`;
                       void navigator.clipboard?.writeText(url);
                       setChallengeCopied(true);
                       window.setTimeout(() => setChallengeCopied(false), 2500);
