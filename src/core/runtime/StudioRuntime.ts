@@ -59,8 +59,10 @@ import {
 } from '../gamification/gamificationEngine';
 import { FeatureGate, type FeatureKey, type LicenseSnapshot } from '../licensing/FeatureGate';
 import { MultiMidiRouter } from '../midi/MultiMidiRouter';
+import { TauriMidiAdapter } from '../midi/TauriMidiAdapter';
 import { VirtualMidiAdapter } from '../midi/VirtualMidiAdapter';
 import { WebMidiAdapter } from '../midi/WebMidiAdapter';
+import { isTauriEnv } from '../storage/TauriStorageAdapter';
 import type {
   MidiDeviceInfo,
   MidiLearnMapping,
@@ -159,6 +161,7 @@ export class StudioRuntime {
   readonly audio: AudioEngine;
   readonly midiRouter: MultiMidiRouter;
   readonly webMidi: WebMidiAdapter;
+  readonly tauriMidi: TauriMidiAdapter;
   readonly virtualMidi: VirtualMidiAdapter;
   readonly storage: StorageAdapter;
   readonly featureGate: FeatureGate;
@@ -203,6 +206,7 @@ export class StudioRuntime {
     this.audio = new AudioEngine();
     this.midiRouter = new MultiMidiRouter();
     this.webMidi = new WebMidiAdapter();
+    this.tauriMidi = new TauriMidiAdapter();
     this.virtualMidi = new VirtualMidiAdapter();
     this.storage = createStorageAdapter();
     this.featureGate = new FeatureGate();
@@ -294,11 +298,17 @@ export class StudioRuntime {
       }
     }, 60000);
 
-    await this.midiRouter.registerAdapter(this.webMidi);
+    if (isTauriEnv() && this.tauriMidi.isSupported()) {
+      await this.midiRouter.registerAdapter(this.tauriMidi);
+    } else {
+      await this.midiRouter.registerAdapter(this.webMidi);
+    }
     await this.midiRouter.registerAdapter(this.virtualMidi);
 
     // Enable Virtual MIDI automatically if no physical hardware MIDI input is connected
-    if (this.webMidi.getInputs().length === 0) {
+    const hasHardwareIn =
+      this.tauriMidi.getInputs().length > 0 || this.webMidi.getInputs().length > 0;
+    if (!hasHardwareIn) {
       this.virtualMidi.setEnabled(true);
     }
 
@@ -334,7 +344,7 @@ export class StudioRuntime {
     const defaultLoop = activeLoops[0];
     return {
       audioUnlocked: this.audio.isUnlocked(),
-      webMidiSupported: this.webMidi.isSupported(),
+      webMidiSupported: this.tauriMidi.isSupported() || this.webMidi.isSupported(),
       virtualMidiEnabled: this.virtualMidi.isEnabled(),
       virtualOctave: this.virtualMidi.getBaseOctave(),
       activePresetId: this.audio.getActivePreset().id,

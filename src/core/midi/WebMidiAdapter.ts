@@ -25,7 +25,11 @@ export class WebMidiAdapter implements MidiAdapter {
   }
 
   async init(): Promise<void> {
-    if (this.initialized) return;
+    if (this.initialized && this.midiAccess) {
+      this.syncInputListeners();
+      this.emitDevices();
+      return;
+    }
     if (!this.isSupported()) {
       this.initialized = true;
       this.emitDevices();
@@ -143,6 +147,11 @@ export class WebMidiAdapter implements MidiAdapter {
       if (input.state !== 'connected') return;
       activeIds.add(input.id);
       if (!this.boundInputs.has(input.id)) {
+        if (typeof input.open === 'function') {
+          void input.open().catch(() => {
+            // ignore open failure on already-open ports
+          });
+        }
         input.onmidimessage = (event: MIDIMessageEvent) => {
           const rawData = event.data;
           if (!rawData || rawData.length === 0) return;
