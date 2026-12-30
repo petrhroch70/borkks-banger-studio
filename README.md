@@ -2,12 +2,12 @@
 
 [![CI](https://github.com/petrhroch70/borkks-banger-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/petrhroch70/borkks-banger-studio/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/petrhroch70/borkks-banger-studio?label=Windows%20.EXE)](https://github.com/petrhroch70/borkks-banger-studio/releases/latest)
-[![Live Web](https://img.shields.io/badge/Web%20App-bbs.petrhroch.cz-22d3ee?logo=cloudflare)](https://bbs.petrhroch.cz)
+[![Live Web](https://img.shields.io/badge/Web%20App-bbs.berthroch.cz-22d3ee?logo=cloudflare)](https://bbs.berthroch.cz)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 
 **Moderní hudební studio, zvuková laboratoř a „Hudební Duolingo“ pro klávesy — zdarma na webu i jako nativní Windows `.exe` aplikace.**
 
-- 🌐 **Spustit ihned v prohlížeči:** [https://bbs.petrhroch.cz](https://bbs.petrhroch.cz) *(100 % offline-ready PWA, bez instalace)*
+- 🌐 **Spustit ihned v prohlížeči:** [https://bbs.berthroch.cz](https://bbs.berthroch.cz) *(100 % offline-ready PWA, bez instalace)*
 - 💻 **Stáhnout Windows aplikaci (`.EXE` / `.MSI`):** [GitHub Releases (Latest)](https://github.com/petrhroch70/borkks-banger-studio/releases/latest) *(včetně všech 186+ HD samplů offline a podpory skenování Windows VST3/CLAP)*
 
 ---
@@ -47,7 +47,7 @@ npm run dev            # lokální vývojový server (http://localhost:1420)
 npx tsc --noEmit       # přísná typová kontrola TypeScriptu
 npm test               # Vitest test suite (13 test suites, vč. i18n parity & HD sample parseru)
 npm run build          # produkční webový build do dist/
-npm run deploy:cf      # build + nasazení na Cloudflare (https://bbs.petrhroch.cz)
+npm run deploy:cf      # build + nasazení na Cloudflare (https://bbs.berthroch.cz)
 ```
 
 ---
